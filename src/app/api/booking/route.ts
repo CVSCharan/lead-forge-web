@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`booking:${ip}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+  try {
+    const body = (await req.json()) as {
+      submission_id?: string;
+      lead_slug?: string;
+      inquirer_name?: string;
+      inquirer_contact?: string;
+      event_details?: string;
+    };
+
+    if (!body.submission_id || !body.lead_slug || !body.inquirer_name || !body.inquirer_contact) {
+      return NextResponse.json({ ok: false, error: "Missing required booking fields." }, { status: 400 });
+    }
+
+    const webhookUrl = process.env.N8N_BOOKING_WEBHOOK_URL;
+    if (webhookUrl) {
+      const upstream = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!upstream.ok) {
+        return NextResponse.json({ ok: false, error: "Upstream booking webhook failed." }, { status: 502 });
+      }
+      return NextResponse.json({ ok: true, mode: "n8n" });
+    }
+
+    return NextResponse.json({ ok: true, mode: "demo", submission_id: body.submission_id });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Invalid request payload." }, { status: 400 });
+  }
+}
