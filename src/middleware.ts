@@ -10,8 +10,12 @@ const PUBLIC_PREFIXES = [
   "/api/booking",
   "/api/claim",
   "/api/auth",
+  "/api/health",
   "/_next",
   "/favicon.ico",
+  "/icon.svg",
+  "/manifest.webmanifest",
+  "/robots.txt",
 ];
 
 export function middleware(req: NextRequest) {
@@ -44,5 +48,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|robots.txt).*)"],
 };

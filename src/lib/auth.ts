@@ -3,10 +3,28 @@ import type { StoredLead } from "@/lib/storage";
 
 export type UserRole = "admin" | "demo";
 
+export async function isAuthenticatedSession(): Promise<boolean> {
+  if (!process.env.ADMIN_EMAILS?.trim()) return true;
+  const cookieStore = await cookies();
+  const hasSupabaseSession = cookieStore
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
+  const isDemoSession = cookieStore.get("lf_role")?.value === "demo" && process.env.DEMO_ENABLED === "true";
+  return hasSupabaseSession || isDemoSession;
+}
+
 export async function getCurrentRole(): Promise<UserRole> {
   const cookieStore = await cookies();
   const roleCookie = cookieStore.get("lf_role")?.value;
   if (roleCookie === "demo") return "demo";
+
+  if (process.env.ADMIN_EMAILS?.trim()) {
+    const hasSupabaseSession = cookieStore
+      .getAll()
+      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
+    if (!hasSupabaseSession) return "demo";
+  }
+
   return "admin";
 }
 
