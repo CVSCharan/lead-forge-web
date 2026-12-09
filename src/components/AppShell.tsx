@@ -1,0 +1,377 @@
+"use client";
+
+import Link from "next/link";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  Database,
+  History,
+  Lock,
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+  User,
+  Users,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/ui/button";
+import type { UserRole } from "@/lib/auth";
+
+export type NavSection = "scraper" | "leads" | "history" | "users" | "profile" | "settings";
+
+interface NavItem {
+  id: NavSection;
+  label: string;
+  icon: typeof SlidersHorizontal;
+  badge?: string;
+}
+
+interface AppShellProps {
+  activeNav: NavSection;
+  onSelectNav?: (nav: NavSection) => void;
+  role: UserRole;
+  leadsCount?: number;
+  runsCount?: number;
+  headerLeft: ReactNode;
+  headerRight?: ReactNode;
+  children: ReactNode;
+}
+
+export function AppShell({
+  activeNav,
+  onSelectNav,
+  role,
+  leadsCount,
+  runsCount,
+  headerLeft,
+  headerRight,
+  children,
+}: AppShellProps) {
+  const isDemo = role === "demo";
+  const [isDark, setIsDark] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const savedCollapsed = window.localStorage.getItem("lf_sidebar_collapsed");
+    if (savedCollapsed === "true") setSidebarCollapsed(true);
+
+    const savedTheme = window.localStorage.getItem("lf_theme");
+    if (savedTheme === "light") setIsDark(false);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+    window.localStorage.setItem("lf_theme", isDark ? "dark" : "light");
+  }, [isDark]);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      window.localStorage.setItem("lf_sidebar_collapsed", String(next));
+      return next;
+    });
+  }
+
+  async function handleSignOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
+
+  const coreItems: NavItem[] = [
+    { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
+    { id: "leads", label: "Leads", icon: Database, badge: leadsCount != null ? String(leadsCount) : undefined },
+    { id: "history", label: "History", icon: History, badge: runsCount != null ? String(runsCount) : undefined },
+  ];
+
+  const workspaceItems: NavItem[] = [
+    { id: "users", label: "Team", icon: Users },
+    { id: "profile", label: "Profile", icon: User },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
+
+  function renderNavButton(item: NavItem, collapsed: boolean, closeMobile?: boolean) {
+    const Icon = item.icon;
+    const active = activeNav === item.id;
+
+    const inner = collapsed ? (
+      <Icon className={`size-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
+    ) : (
+      <>
+        <span className="flex items-center gap-2.5 truncate">
+          <Icon className={`size-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {item.badge && (
+          <Badge variant="outline" className="font-mono text-[10px]">
+            {item.badge}
+          </Badge>
+        )}
+      </>
+    );
+
+    if (onSelectNav) {
+      return (
+        <Button
+          key={item.id}
+          type="button"
+          variant={active ? "secondary" : "ghost"}
+          size={collapsed ? "icon" : "default"}
+          className={collapsed ? "mx-auto size-10" : "justify-between font-medium"}
+          onClick={() => {
+            onSelectNav(item.id);
+            if (closeMobile) setMobileNavOpen(false);
+          }}
+          title={collapsed ? item.label : undefined}
+          aria-label={item.label}
+        >
+          {inner}
+        </Button>
+      );
+    }
+
+    return (
+      <Button
+        key={item.id}
+        variant={active ? "secondary" : "ghost"}
+        size={collapsed ? "icon" : "default"}
+        className={collapsed ? "mx-auto size-10" : "justify-between font-medium"}
+        asChild
+        title={collapsed ? item.label : undefined}
+      >
+        <Link
+          href={item.id === "scraper" ? "/" : `/?tab=${item.id}`}
+          aria-label={item.label}
+          onClick={() => {
+            if (closeMobile) setMobileNavOpen(false);
+          }}
+        >
+          {inner}
+        </Link>
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      {/* Mobile Slide-Over Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex w-64 flex-col justify-between border-r border-border bg-card p-4 shadow-2xl">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between px-1">
+                <BrandLogo size="sm" showSubtitle />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+              <div className="space-y-4">
+                <nav className="grid gap-1">
+                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Pipeline
+                  </div>
+                  {coreItems.map((item) => renderNavButton(item, false, true))}
+                </nav>
+                <nav className="grid gap-1">
+                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Workspace
+                  </div>
+                  {workspaceItems.map((item) => renderNavButton(item, false, true))}
+                </nav>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 border-t border-border pt-4">
+              <Button variant="outline" size="sm" className="justify-start px-2.5" asChild>
+                <Link href="/login">
+                  <Lock className="size-3.5 text-primary" />
+                  Role
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="justify-start px-2.5 text-muted-foreground hover:text-destructive"
+                onClick={handleSignOut}
+              >
+                <LogOut className="size-3.5" />
+                Sign Out
+              </Button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        className={`hidden shrink-0 flex-col justify-between border-r border-border bg-card/60 transition-[width] duration-200 ease-in-out md:flex overflow-y-auto overflow-x-hidden ${
+          sidebarCollapsed ? "w-[68px] p-2.5" : "w-60 p-3.5"
+        }`}
+      >
+        <div className="space-y-5">
+          <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between px-1.5"}`}>
+            <Link href="/" className="min-w-0">
+              <BrandLogo size="sm" showSubtitle={!sidebarCollapsed} iconOnly={sidebarCollapsed} />
+            </Link>
+            {!sidebarCollapsed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                onClick={toggleSidebar}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+              >
+                <PanelLeftClose className="size-4" />
+              </Button>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <nav className="grid gap-1">
+              {!sidebarCollapsed && (
+                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Pipeline
+                </div>
+              )}
+              {coreItems.map((item) => renderNavButton(item, sidebarCollapsed))}
+            </nav>
+
+            <nav className="grid gap-1 border-t border-border/60 pt-3">
+              {!sidebarCollapsed && (
+                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Workspace
+                </div>
+              )}
+              {workspaceItems.map((item) => renderNavButton(item, sidebarCollapsed))}
+            </nav>
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-border pt-3">
+          {sidebarCollapsed ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mx-auto flex size-10"
+                onClick={toggleSidebar}
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="size-4 text-muted-foreground" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mx-auto flex size-10 text-muted-foreground hover:text-destructive"
+                onClick={handleSignOut}
+                aria-label="Sign Out"
+                title="Sign Out"
+              >
+                <LogOut className="size-4" />
+              </Button>
+            </>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button variant="outline" size="sm" className="justify-start px-2.5" asChild>
+                <Link href="/login">
+                  <Lock className="size-3.5 text-primary" />
+                  Role
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="justify-start px-2.5 text-muted-foreground hover:text-destructive"
+                onClick={handleSignOut}
+              >
+                <LogOut className="size-3.5" />
+                Sign Out
+              </Button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="shrink-0 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 sm:px-6 backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 md:hidden"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <PanelLeftOpen className="size-4" />
+            </Button>
+
+            {sidebarCollapsed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="hidden size-8 md:inline-flex text-muted-foreground hover:text-foreground"
+                onClick={toggleSidebar}
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="size-4" />
+              </Button>
+            )}
+
+            {headerLeft}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {headerRight}
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              onClick={() => setIsDark(!isDark)}
+              aria-label="Toggle Light/Dark theme"
+              title={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
+            >
+              {isDark ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4" />}
+            </Button>
+
+            <Link href="/login">
+              <Badge variant={isDemo ? "outline" : "emerald"} className="text-[11px] hover:opacity-80">
+                {isDemo ? "Demo" : "Admin"}
+              </Badge>
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-6 space-y-6">{children}</main>
+      </div>
+    </div>
+  );
+}

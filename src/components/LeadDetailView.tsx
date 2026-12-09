@@ -12,11 +12,13 @@ import {
   Loader2,
   Mail,
   MessageCircle,
+  Play,
   Save,
   Send,
   Users,
   Video,
 } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -102,43 +104,50 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
-              <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-muted-foreground hover:text-foreground">
-                <Link href="/">
-                  <Home className="size-3.5" />
-                  Home
-                </Link>
-              </Button>
-              <ChevronRight className="size-3.5 text-muted-foreground/60" />
-              <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-muted-foreground hover:text-foreground">
-                <Link href="/?tab=leads">
-                  <Users className="size-3.5" />
-                  Leads
-                </Link>
-              </Button>
-              <ChevronRight className="size-3.5 text-muted-foreground/60" />
-              <h1 className="px-1.5 text-base font-bold" style={{ fontFamily: "var(--font-display)" }}>
-                {lead.band_name}
-              </h1>
-            </nav>
-            <Badge variant="amber" className="font-mono">
-              {lead.qualification_score}/100
+    <AppShell
+      activeNav="leads"
+      role={role}
+      headerLeft={
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
+            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex h-8 px-2 text-muted-foreground hover:text-foreground">
+              <Link href="/">
+                <Home className="size-3.5" />
+                Home
+              </Link>
+            </Button>
+            <ChevronRight className="hidden sm:block size-3.5 text-muted-foreground/60" />
+            <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-muted-foreground hover:text-foreground">
+              <Link href="/?tab=leads">
+                <Users className="size-3.5" />
+                Leads
+              </Link>
+            </Button>
+            <ChevronRight className="size-3.5 text-muted-foreground/60 shrink-0" />
+            <h1 className="truncate px-1 text-sm sm:text-base font-bold" style={{ fontFamily: "var(--font-display)" }}>
+              {lead.band_name}
+            </h1>
+          </nav>
+          <Badge variant="amber" className="font-mono shrink-0">
+            {lead.qualification_score}/100
+          </Badge>
+          {lead.pitch_angle && (
+            <Badge variant={lead.pitch_angle === "upgrade_site" ? "amber" : "emerald"} className="hidden md:inline-flex shrink-0">
+              {lead.pitch_angle === "upgrade_site" ? "Pitch: Upgrade Site" : "Pitch: New Site"}
             </Badge>
-            {lead.pitch_angle && (
-              <Badge variant={lead.pitch_angle === "upgrade_site" ? "amber" : "emerald"}>
-                {lead.pitch_angle === "upgrade_site" ? "Pitch: Upgrade Site" : "Pitch: New Site"}
-              </Badge>
-            )}
-          </div>
-          <Badge variant={isDemo ? "outline" : "emerald"}>{isDemo ? "Demo (Read-Only)" : "Admin"}</Badge>
+          )}
         </div>
-      </header>
-
-      <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-12 items-start">
+      }
+      headerRight={
+        <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+          <Link href="/">
+            <Play className="size-3.5 text-primary" />
+            New Scrape
+          </Link>
+        </Button>
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* LEFT COLUMN: Contact, Audit, Bio, Videos, Activity */}
         <div className="grid gap-6 lg:col-span-7">
           <Card>
@@ -376,7 +385,7 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
             </CardContent>
           </Card>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
