@@ -1258,6 +1258,7 @@ export function ScraperConsole({
                           <TableHead>Score</TableHead>
                           <TableHead>Name</TableHead>
                           <TableHead>Status</TableHead>
+                          <TableHead>Website / Pitch</TableHead>
                           <TableHead>Contact</TableHead>
                           <TableHead>Date</TableHead>
                           <TableHead>Details</TableHead>
@@ -1302,6 +1303,17 @@ export function ScraperConsole({
                                 <Badge variant={lead.status === "converted" ? "emerald" : "outline"}>
                                   {formatStatusLabel(lead.status)}
                                 </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {lead.pitch_angle === "upgrade_site" ? (
+                                  <Badge variant="amber">Upgrade Site</Badge>
+                                ) : lead.pitch_angle === "new_site" ? (
+                                  <Badge variant="emerald">New Site</Badge>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    {lead.has_link_in_bio ? "Bio Only" : "Unchecked"}
+                                  </span>
+                                )}
                               </TableCell>
                               <TableCell className="font-mono text-xs">
                                 {lead.email || lead.whatsapp || "—"}
@@ -1374,7 +1386,51 @@ export function ScraperConsole({
                               </a>
                             </Button>
                           )}
+                          {activeLead.website_url && (
+                            <Button variant="outline" size="sm" asChild>
+                              <a href={activeLead.website_url} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="size-3.5" />
+                                Website ({activeLead.website_status || "link"})
+                              </a>
+                            </Button>
+                          )}
                         </div>
+
+                        {/* Universal Enrichment Signals (for n8n + AI) */}
+                        {(activeLead.pitch_angle ||
+                          activeLead.last_active_days != null ||
+                          (activeLead.fired_signals && activeLead.fired_signals.length > 0) ||
+                          activeLead.enrichment?.website_audit) && (
+                          <div className="grid gap-2 rounded-xl border border-border bg-muted/20 p-3 text-xs">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {activeLead.pitch_angle && (
+                                <Badge variant={activeLead.pitch_angle === "upgrade_site" ? "amber" : "emerald"}>
+                                  Pitch: {activeLead.pitch_angle.replace("_", " ")}
+                                </Badge>
+                              )}
+                              {activeLead.last_active_days != null && (
+                                <Badge variant="outline">Active {activeLead.last_active_days}d ago</Badge>
+                              )}
+                              {activeLead.email_type && (
+                                <Badge variant="outline">Email: {activeLead.email_type}</Badge>
+                              )}
+                              {activeLead.fired_signals?.map((sig) => (
+                                <Badge key={sig} variant="secondary">
+                                  {sig}
+                                </Badge>
+                              ))}
+                            </div>
+                            {activeLead.enrichment?.website_audit?.issues &&
+                              activeLead.enrichment.website_audit.issues.length > 0 && (
+                                <div className="text-muted-foreground">
+                                  Site Audit Issues:{" "}
+                                  <span className="font-mono text-foreground">
+                                    {activeLead.enrichment.website_audit.issues.join(", ")}
+                                  </span>
+                                </div>
+                              )}
+                          </div>
+                        )}
 
                         {/* Status & Follow-up */}
                         <div className="grid gap-3 sm:grid-cols-2">

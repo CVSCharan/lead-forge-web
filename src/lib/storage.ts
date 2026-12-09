@@ -27,9 +27,21 @@ export interface StoredLead {
   band_name: string;
   ig_handle: string;
   email: string;
+  email_type?: string;
   whatsapp: string;
   yt_subs: number;
+  last_active_days?: number | null;
   has_link_in_bio: boolean;
+  website_url?: string;
+  website_status?: string;
+  pitch_angle?: string;
+  fired_signals?: string[];
+  enrichment?: {
+    bio_text?: string;
+    top_videos?: { id: string; title: string }[];
+    website_audit?: { reachable: boolean; status_code: number; title: string; issues: string[] } | null;
+    external_links?: string[];
+  };
   qualification_score: number;
   youtube_channel_id: string;
   source: string;
@@ -117,7 +129,7 @@ export async function getAllLeads(): Promise<StoredLead[]> {
   if (sb) {
     const rows = await sbFetch<Record<string, unknown>[]>(
       sb,
-      "leads?select=id,run_id,niche_id,name,instagram_handle,email,whatsapp,youtube_subscribers,has_custom_website,qualification_score,youtube_channel_id,source_platform,status,follow_up_date,notes,client_details,created_at,updated_at&order=qualification_score.desc&limit=500"
+      "leads?select=id,run_id,niche_id,name,instagram_handle,email,email_type,whatsapp,youtube_subscribers,last_active_days,has_custom_website,website_url,website_status,pitch_angle,fired_signals,raw_payload,qualification_score,youtube_channel_id,source_platform,status,follow_up_date,notes,client_details,created_at,updated_at&order=qualification_score.desc&limit=500"
     );
     if (rows) {
       return rows.map((r: Record<string, unknown>) => ({
@@ -128,9 +140,16 @@ export async function getAllLeads(): Promise<StoredLead[]> {
         band_name: String(r.name ?? ""),
         ig_handle: String(r.instagram_handle ?? ""),
         email: String(r.email ?? ""),
+        email_type: String(r.email_type ?? ""),
         whatsapp: String(r.whatsapp ?? ""),
         yt_subs: Number(r.youtube_subscribers ?? 0),
+        last_active_days: r.last_active_days != null ? Number(r.last_active_days) : null,
         has_link_in_bio: !Boolean(r.has_custom_website),
+        website_url: String(r.website_url ?? ""),
+        website_status: String(r.website_status ?? ""),
+        pitch_angle: String(r.pitch_angle ?? ""),
+        fired_signals: Array.isArray(r.fired_signals) ? (r.fired_signals as string[]) : [],
+        enrichment: (r.raw_payload as StoredLead["enrichment"]) ?? undefined,
         qualification_score: Number(r.qualification_score ?? 0),
         youtube_channel_id: String(r.youtube_channel_id ?? ""),
         source: String(r.source_platform ?? "youtube"),
@@ -195,14 +214,31 @@ export async function upsertScrapedLeads(
     if (!key) continue;
 
     const prev = byKey.get(key);
+    let enrichment: StoredLead["enrichment"] = undefined;
+    if (row.enrichment_json) {
+      try {
+        enrichment = JSON.parse(row.enrichment_json) as StoredLead["enrichment"];
+      } catch {
+        enrichment = undefined;
+      }
+    }
+    const firedSignals = (row.fired_signals || "").split("|").filter(Boolean);
+
     if (prev) {
       prev.run_id = meta.run_id;
       prev.yt_subs = Number(row.yt_subs || prev.yt_subs || 0);
+      prev.last_active_days = row.last_upload_days ? Number(row.last_upload_days) : prev.last_active_days;
       prev.qualification_score = Number(row.qualification_score || prev.qualification_score || 0);
       prev.email = row.email || prev.email;
+      prev.email_type = row.email_type || prev.email_type;
       prev.whatsapp = row.whatsapp || prev.whatsapp;
       prev.ig_handle = row.ig_handle || prev.ig_handle;
       prev.has_link_in_bio = row.has_link_in_bio === "True" || prev.has_link_in_bio;
+      prev.website_url = row.website_url || prev.website_url;
+      prev.website_status = row.website_status || prev.website_status;
+      prev.pitch_angle = row.pitch_angle || prev.pitch_angle;
+      prev.fired_signals = firedSignals.length ? firedSignals : prev.fired_signals;
+      prev.enrichment = enrichment || prev.enrichment;
       prev.updated_at = now;
       prev.activity_log.unshift({
         id: crypto.randomUUID(),
@@ -219,9 +255,16 @@ export async function upsertScrapedLeads(
         band_name: row.band_name || "Unknown",
         ig_handle: row.ig_handle || "",
         email: row.email || "",
+        email_type: row.email_type || "",
         whatsapp: row.whatsapp || "",
         yt_subs: Number(row.yt_subs || 0),
+        last_active_days: row.last_upload_days ? Number(row.last_upload_days) : null,
         has_link_in_bio: row.has_link_in_bio === "True",
+        website_url: row.website_url || "",
+        website_status: row.website_status || "",
+        pitch_angle: row.pitch_angle || "",
+        fired_signals: firedSignals,
+        enrichment,
         qualification_score: Number(row.qualification_score || 0),
         youtube_channel_id: row.youtube_channel_id || "",
         source: row.source || "youtube",

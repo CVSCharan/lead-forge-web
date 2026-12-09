@@ -68,9 +68,15 @@ model Lead {
   instagram_handle      String?
   instagram_followers   Int?
   email                 String?
+  email_type            String?
   whatsapp              String?
   external_links        Json              @default("[]")
   has_custom_website    Boolean           @default(false)
+  website_url           String?
+  website_status        String?
+  pitch_angle           String?
+  last_active_days      Int?
+  fired_signals         Json              @default("[]")
   qualification_score   Int               @default(0)
   raw_payload           Json              @default("{}")
   status                String            @default("not_converted")
