@@ -1,31 +1,45 @@
 import { cookies } from "next/headers";
+import { AUTH_COOKIES, getAdminEmails, isAdminEmailAllowed, verifySupabaseJwt } from "@/lib/jwt";
 import type { StoredLead } from "@/lib/storage";
 
 export type UserRole = "admin" | "demo";
 
-export async function isAuthenticatedSession(): Promise<boolean> {
-  if (!process.env.ADMIN_EMAILS?.trim()) return true;
+async function getVerifiedAdminEmail(): Promise<string | null> {
   const cookieStore = await cookies();
-  const hasSupabaseSession = cookieStore
-    .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
-  const isDemoSession = cookieStore.get("lf_role")?.value === "demo" && process.env.DEMO_ENABLED === "true";
-  return hasSupabaseSession || isDemoSession;
+  const accessToken = cookieStore.get(AUTH_COOKIES.ACCESS)?.value;
+  if (!accessToken) return null;
+  const verified = await verifySupabaseJwt(accessToken);
+  if (!verified || !isAdminEmailAllowed(verified.email)) return null;
+  return verified.email;
+}
+
+export async function isAuthenticatedSession(): Promise<boolean> {
+  if (getAdminEmails().length === 0) return true;
+  const cookieStore = await cookies();
+  const isDemoSession = cookieStore.get(AUTH_COOKIES.ROLE)?.value === "demo" && process.env.DEMO_ENABLED === "true";
+  if (isDemoSession) return true;
+  const verifiedEmail = await getVerifiedAdminEmail();
+  if (verifiedEmail) return true;
+  return Boolean(cookieStore.get(AUTH_COOKIES.REFRESH)?.value);
 }
 
 export async function getCurrentRole(): Promise<UserRole> {
   const cookieStore = await cookies();
-  const roleCookie = cookieStore.get("lf_role")?.value;
+  const roleCookie = cookieStore.get(AUTH_COOKIES.ROLE)?.value;
   if (roleCookie === "demo") return "demo";
 
-  if (process.env.ADMIN_EMAILS?.trim()) {
-    const hasSupabaseSession = cookieStore
-      .getAll()
-      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
-    if (!hasSupabaseSession) return "demo";
+  if (getAdminEmails().length > 0) {
+    const verifiedEmail = await getVerifiedAdminEmail();
+    if (!verifiedEmail) return "demo";
   }
 
   return "admin";
+}
+
+export async function getCurrentSessionEmail(): Promise<string | null> {
+  const role = await getCurrentRole();
+  if (role === "demo") return "demo@leadforge.local";
+  return await getVerifiedAdminEmail();
 }
 
 export function maskEmail(email: string): string {

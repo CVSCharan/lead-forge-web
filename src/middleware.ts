@@ -1,4 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  AUTH_COOKIES,
+  clearAuthCookies,
+  getAdminEmails,
+  isAdminEmailAllowed,
+  isHttpsRequest,
+  isJwtExpiringSoon,
+  refreshSupabaseSession,
+  setAuthCookies,
+  verifySupabaseJwt,
+} from "@/lib/jwt";
 
 const PUBLIC_PREFIXES = [
   "/login",
@@ -18,10 +29,17 @@ const PUBLIC_PREFIXES = [
   "/robots.txt",
 ];
 
-export function middleware(req: NextRequest) {
-  const adminEmails = process.env.ADMIN_EMAILS?.trim();
-  if (!adminEmails) {
-    // Local / unconfigured mode: allow workspace access (respects lf_role cookie for demo preview)
+function unauthorizedResponse(req: NextRequest, clear = false) {
+  const { pathname } = req.nextUrl;
+  const res = pathname.startsWith("/api/")
+    ? NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 })
+    : NextResponse.redirect(new URL("/login", req.url));
+  if (clear) clearAuthCookies(res);
+  return res;
+}
+
+export async function middleware(req: NextRequest) {
+  if (getAdminEmails().length === 0) {
     return NextResponse.next();
   }
 
@@ -30,21 +48,56 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const hasSupabaseSession = req.cookies
-    .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
-  const isDemoSession = req.cookies.get("lf_role")?.value === "demo" && process.env.DEMO_ENABLED === "true";
-
-  if (!hasSupabaseSession && !isDemoSession) {
-    if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-    const loginUrl = req.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    return NextResponse.redirect(loginUrl);
+  const isDemoSession = req.cookies.get(AUTH_COOKIES.ROLE)?.value === "demo" && process.env.DEMO_ENABLED === "true";
+  if (isDemoSession) {
+    return NextResponse.next();
   }
 
-  return NextResponse.next();
+  const accessToken = req.cookies.get(AUTH_COOKIES.ACCESS)?.value || "";
+  const refreshToken = req.cookies.get(AUTH_COOKIES.REFRESH)?.value || "";
+
+  if (accessToken) {
+    const verified = await verifySupabaseJwt(accessToken);
+    if (verified && isAdminEmailAllowed(verified.email)) {
+      if (!isJwtExpiringSoon(verified, 60) || !refreshToken) {
+        return NextResponse.next();
+      }
+      // Proactively rotate token when within 60s of expiry
+      const rotated = await refreshSupabaseSession(refreshToken);
+      const res = NextResponse.next();
+      if (rotated) {
+        setAuthCookies(res, {
+          accessToken: rotated.access_token,
+          refreshToken: rotated.refresh_token,
+          expiresIn: rotated.expires_in,
+          role: "admin",
+          secure: isHttpsRequest(req),
+        });
+      }
+      return res;
+    }
+  }
+
+  if (refreshToken) {
+    const rotated = await refreshSupabaseSession(refreshToken);
+    if (rotated) {
+      const verified = await verifySupabaseJwt(rotated.access_token);
+      if (verified && isAdminEmailAllowed(verified.email)) {
+        const res = NextResponse.next();
+        setAuthCookies(res, {
+          accessToken: rotated.access_token,
+          refreshToken: rotated.refresh_token,
+          expiresIn: rotated.expires_in,
+          role: "admin",
+          secure: isHttpsRequest(req),
+        });
+        return res;
+      }
+    }
+    return unauthorizedResponse(req, true);
+  }
+
+  return unauthorizedResponse(req, false);
 }
 
 export const config = {

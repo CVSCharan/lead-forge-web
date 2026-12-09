@@ -21,6 +21,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  LogOut,
   Mail,
   MapPin,
   MessageCircle,
@@ -182,6 +183,11 @@ export function ScraperConsole({
       window.localStorage.setItem("lf_sidebar_collapsed", String(next));
       return next;
     });
+  }
+
+  async function handleSignOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
   }
 
   useEffect(() => {
@@ -742,6 +748,17 @@ export function ScraperConsole({
                   <Lock className="size-4 text-primary" />
                 </Link>
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mx-auto flex size-10 text-muted-foreground hover:text-destructive"
+                onClick={handleSignOut}
+                aria-label="Sign Out"
+                title="Sign Out"
+              >
+                <LogOut className="size-4" />
+              </Button>
             </>
           ) : (
             <>
@@ -759,12 +776,24 @@ export function ScraperConsole({
                   {isDark ? "Light" : "Dark"}
                 </Button>
               </div>
-              <Button variant="outline" size="sm" className="w-full justify-start" asChild>
-                <Link href="/login">
-                  <Lock className="size-3.5 text-primary" />
-                  Sign In / Role
-                </Link>
-              </Button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button variant="outline" size="sm" className="justify-start px-2.5" asChild>
+                  <Link href="/login">
+                    <Lock className="size-3.5 text-primary" />
+                    Role
+                  </Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start px-2.5 text-muted-foreground hover:text-destructive"
+                  onClick={handleSignOut}
+                >
+                  <LogOut className="size-3.5" />
+                  Sign Out
+                </Button>
+              </div>
             </>
           )}
         </div>

@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
+import { isAdminEmailAllowed, isHttpsRequest, setAuthCookies, verifySupabaseJwt } from "@/lib/jwt";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`login:${ip}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many login attempts. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
     const body = (await req.json()) as { email?: string; password?: string };
     const email = (body.email || "").trim().toLowerCase();
@@ -34,9 +45,16 @@ export async function POST(req: Request) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ email, password }),
+      cache: "no-store",
     });
 
-    const data = (await authRes.json()) as { access_token?: string; error_description?: string; msg?: string };
+    const data = (await authRes.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      error_description?: string;
+      msg?: string;
+    };
     if (!authRes.ok || !data.access_token) {
       return NextResponse.json(
         { ok: false, error: data.error_description || data.msg || "Invalid email or password." },
@@ -44,27 +62,22 @@ export async function POST(req: Request) {
       );
     }
 
-    const adminEmails = (process.env.ADMIN_EMAILS || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    const verified = await verifySupabaseJwt(data.access_token);
+    if (!verified) {
+      return NextResponse.json({ ok: false, error: "JWT verification failed." }, { status: 401 });
+    }
 
-    if (adminEmails.length > 0 && !adminEmails.includes(email)) {
+    if (!isAdminEmailAllowed(verified.email || email)) {
       return NextResponse.json({ ok: false, error: "Forbidden: email not in ADMIN_EMAILS." }, { status: 403 });
     }
 
-    const res = NextResponse.json({ ok: true, role: "admin" });
-    res.cookies.set("sb-leadforge-auth-token", data.access_token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
-    res.cookies.set("lf_role", "admin", {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+    const res = NextResponse.json({ ok: true, role: "admin", email: verified.email || email });
+    setAuthCookies(res, {
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
+      expiresIn: data.expires_in ?? 3600,
+      role: "admin",
+      secure: isHttpsRequest(req),
     });
     return res;
   } catch {
