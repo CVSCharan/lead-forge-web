@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminEmailAllowed, isHttpsRequest, setAuthCookies, verifySupabaseJwt } from "@/lib/jwt";
+import { isAuthorizedAdminEmail, isHttpsRequest, setAuthCookies, verifySupabaseJwt } from "@/lib/jwt";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
@@ -67,8 +67,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "JWT verification failed." }, { status: 401 });
     }
 
-    if (!isAdminEmailAllowed(verified.email || email)) {
-      return NextResponse.json({ ok: false, error: "Forbidden: email not in ADMIN_EMAILS." }, { status: 403 });
+    if (!(await isAuthorizedAdminEmail(verified.email || email))) {
+      return NextResponse.json({ ok: false, error: "Forbidden: email is not an authorized Admin." }, { status: 403 });
     }
 
     const res = NextResponse.json({ ok: true, role: "admin", email: verified.email || email });

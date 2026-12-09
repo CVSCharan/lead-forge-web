@@ -39,9 +39,11 @@ import {
   Sun,
   Terminal,
   User,
+  Users,
   Video,
   X,
 } from "lucide-react";
+import { TeamManagement } from "@/components/TeamManagement";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
@@ -120,7 +122,7 @@ interface ScraperConsoleProps {
   role: UserRole;
 }
 
-type NavSection = "scraper" | "leads" | "history" | "profile" | "settings";
+type NavSection = "scraper" | "leads" | "history" | "users" | "profile" | "settings";
 
 function slugify(text: string): string {
   return (
@@ -192,7 +194,14 @@ export function ScraperConsole({
 
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "scraper" || tab === "leads" || tab === "history" || tab === "profile" || tab === "settings") {
+    if (
+      tab === "scraper" ||
+      tab === "leads" ||
+      tab === "history" ||
+      tab === "users" ||
+      tab === "profile" ||
+      tab === "settings"
+    ) {
       setNav(tab);
     }
   }, []);
@@ -579,6 +588,7 @@ export function ScraperConsole({
     { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
     { id: "leads", label: "Leads", icon: Database, badge: String(leads.length) },
     { id: "history", label: "History", icon: History, badge: String(runs.length) },
+    { id: "users", label: "Team", icon: Users },
     { id: "profile", label: "Profile", icon: User },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -837,9 +847,11 @@ export function ScraperConsole({
                   ? "Leads CRM"
                   : nav === "history"
                     ? "Run History"
-                    : nav === "profile"
-                      ? "Account & Workspace"
-                      : "Settings & API Keys"}
+                    : nav === "users"
+                      ? "Team & Users"
+                      : nav === "profile"
+                        ? "Account & Workspace"
+                        : "Settings & API Keys"}
             </h1>
             <Badge variant={isDemo ? "outline" : "emerald"} className="shrink-0 text-[11px]">
               {isDemo ? "Demo" : "Admin"}
@@ -1812,6 +1824,9 @@ export function ScraperConsole({
               </CardContent>
             </Card>
           )}
+
+          {/* 3B. TEAM & USERS */}
+          {nav === "users" && <TeamManagement isDemo={isDemo} />}
 
           {/* 4. PROFILE */}
           {nav === "profile" && (

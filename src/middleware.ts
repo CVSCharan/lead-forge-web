@@ -3,7 +3,7 @@ import {
   AUTH_COOKIES,
   clearAuthCookies,
   getAdminEmails,
-  isAdminEmailAllowed,
+  isAuthorizedAdminEmail,
   isHttpsRequest,
   isJwtExpiringSoon,
   refreshSupabaseSession,
@@ -58,7 +58,7 @@ export async function middleware(req: NextRequest) {
 
   if (accessToken) {
     const verified = await verifySupabaseJwt(accessToken);
-    if (verified && isAdminEmailAllowed(verified.email)) {
+    if (verified && (await isAuthorizedAdminEmail(verified.email))) {
       if (!isJwtExpiringSoon(verified, 60) || !refreshToken) {
         return NextResponse.next();
       }
@@ -82,7 +82,7 @@ export async function middleware(req: NextRequest) {
     const rotated = await refreshSupabaseSession(refreshToken);
     if (rotated) {
       const verified = await verifySupabaseJwt(rotated.access_token);
-      if (verified && isAdminEmailAllowed(verified.email)) {
+      if (verified && (await isAuthorizedAdminEmail(verified.email))) {
         const res = NextResponse.next();
         setAuthCookies(res, {
           accessToken: rotated.access_token,

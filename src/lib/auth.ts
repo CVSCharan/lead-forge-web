@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { AUTH_COOKIES, getAdminEmails, isAdminEmailAllowed, verifySupabaseJwt } from "@/lib/jwt";
+import { AUTH_COOKIES, getAdminEmails, isAuthorizedAdminEmail, verifySupabaseJwt } from "@/lib/jwt";
 import type { StoredLead } from "@/lib/storage";
 
 export type UserRole = "admin" | "demo";
@@ -9,7 +9,7 @@ async function getVerifiedAdminEmail(): Promise<string | null> {
   const accessToken = cookieStore.get(AUTH_COOKIES.ACCESS)?.value;
   if (!accessToken) return null;
   const verified = await verifySupabaseJwt(accessToken);
-  if (!verified || !isAdminEmailAllowed(verified.email)) return null;
+  if (!verified || !(await isAuthorizedAdminEmail(verified.email))) return null;
   return verified.email;
 }
 

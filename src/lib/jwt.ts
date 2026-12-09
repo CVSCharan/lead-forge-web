@@ -39,6 +39,35 @@ export function isAdminEmailAllowed(email: string): boolean {
 }
 
 /**
+ * Checks ADMIN_EMAILS first, then falls back to Supabase user_profiles (role = 'admin')
+ * so staff/admins created in the Team UI can sign in without editing .env.
+ */
+export async function isAuthorizedAdminEmail(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  if (isAdminEmailAllowed(normalized)) return true;
+
+  const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/$/, "");
+  const secretKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+  if (!supabaseUrl || !secretKey) return false;
+
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/user_profiles?email=eq.${encodeURIComponent(normalized)}&select=role&limit=1`,
+      {
+        headers: { apikey: secretKey, Authorization: `Bearer ${secretKey}` },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return false;
+    const rows = (await res.json()) as { role?: string }[];
+    return rows[0]?.role === "admin";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Verifies a Supabase access_token JWT against SUPABASE_JWKS_URL (RS256/ES256).
  * Falls back to issuer/expiry validation if SUPABASE_JWKS_URL is omitted.
  */

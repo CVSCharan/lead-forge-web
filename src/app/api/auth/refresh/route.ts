@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import {
   AUTH_COOKIES,
   clearAuthCookies,
-  isAdminEmailAllowed,
+  isAuthorizedAdminEmail,
   isHttpsRequest,
   refreshSupabaseSession,
   setAuthCookies,
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 
   const verified = await verifySupabaseJwt(refreshed.access_token);
   const email = verified?.email || refreshed.email;
-  if (!verified || (email && !isAdminEmailAllowed(email))) {
+  if (!verified || (email && !(await isAuthorizedAdminEmail(email)))) {
     const res = NextResponse.json({ ok: false, error: "Forbidden." }, { status: 403 });
     clearAuthCookies(res);
     return res;
