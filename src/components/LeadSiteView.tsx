@@ -1,16 +1,17 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Calendar,
   ExternalLink,
+  Home,
   Mail,
   MapPin,
   MessageCircle,
   Music,
   Quote,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { BookingForm } from "@/components/BookingForm";
 import { ClaimSiteButton } from "@/components/ClaimSiteButton";
@@ -46,8 +47,14 @@ export function LeadSiteView({ kit, mode }: LeadSiteViewProps) {
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link href="/">
-                  <ArrowLeft className="size-3.5" />
-                  Console
+                  <Home className="size-3.5" />
+                  Home
+                </Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/?tab=leads">
+                  <Users className="size-3.5" />
+                  Leads
                 </Link>
               </Button>
               <Badge variant="amber">Unclaimed Preview · {preset.label}</Badge>

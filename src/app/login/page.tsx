@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Eye, Flame, Loader2, Lock, LogIn } from "lucide-react";
+import { Eye, Flame, Home, Loader2, Lock, LogIn } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -134,8 +134,8 @@ export default function LoginPage() {
             </Button>
 
             <Button variant="ghost" size="sm" className="w-full" onClick={() => enterRole("admin")}>
-              <ArrowLeft className="size-3.5" />
-              Back to Local Admin Workspace
+              <Home className="size-3.5" />
+              Go to Home Workspace
             </Button>
           </CardContent>
         </Card>

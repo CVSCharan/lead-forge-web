@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2, Flame, Loader2, Mail } from "lucide-react";
+import { CheckCircle2, Flame, Loader2, LogIn, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -94,8 +94,8 @@ export default function ForgotPasswordPage() {
 
             <Button variant="ghost" size="sm" asChild className="w-full">
               <Link href="/login">
-                <ArrowLeft className="size-3.5" />
-                Back to Sign In
+                <LogIn className="size-3.5" />
+                Go to Sign In
               </Link>
             </Button>
           </CardContent>

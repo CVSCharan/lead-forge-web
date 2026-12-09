@@ -166,6 +166,13 @@ export function ScraperConsole({
 
   const [nav, setNav] = useState<NavSection>("scraper");
   const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "scraper" || tab === "leads" || tab === "history" || tab === "profile" || tab === "settings") {
+      setNav(tab);
+    }
+  }, []);
   const [selectedId, setSelectedId] = useState(defaultProfile?.niche_id ?? "custom");
   const [profile, setProfile] = useState<NicheProfile>(
     defaultProfile ?? {

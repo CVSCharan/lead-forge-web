@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Flame, KeyRound, Loader2 } from "lucide-react";
+import { CheckCircle2, Flame, KeyRound, Loader2, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -98,7 +98,7 @@ export default function ResetPasswordPage() {
 
             <Button variant="ghost" size="sm" asChild className="w-full">
               <Link href="/login">
-                <ArrowLeft className="size-3.5" />
+                <LogIn className="size-3.5" />
                 Go to Sign In
               </Link>
             </Button>

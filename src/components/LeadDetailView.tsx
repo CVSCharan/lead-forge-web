@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   ExternalLink,
   Globe,
+  Home,
   Loader2,
   Mail,
   MessageCircle,
   Save,
   Send,
+  Users,
   Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -103,16 +105,26 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/">
-                <ArrowLeft className="size-3.5" />
-                Back to Console
-              </Link>
-            </Button>
-            <h1 className="text-base font-bold" style={{ fontFamily: "var(--font-display)" }}>
-              {lead.band_name}
-            </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+              <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-muted-foreground hover:text-foreground">
+                <Link href="/">
+                  <Home className="size-3.5" />
+                  Home
+                </Link>
+              </Button>
+              <ChevronRight className="size-3.5 text-muted-foreground/60" />
+              <Button variant="ghost" size="sm" asChild className="h-8 px-2.5 text-muted-foreground hover:text-foreground">
+                <Link href="/?tab=leads">
+                  <Users className="size-3.5" />
+                  Leads
+                </Link>
+              </Button>
+              <ChevronRight className="size-3.5 text-muted-foreground/60" />
+              <h1 className="px-1.5 text-base font-bold" style={{ fontFamily: "var(--font-display)" }}>
+                {lead.band_name}
+              </h1>
+            </nav>
             <Badge variant="amber" className="font-mono">
               {lead.qualification_score}/100
             </Badge>
