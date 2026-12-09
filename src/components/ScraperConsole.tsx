@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowUpDown,
   ArrowUpRight,
   AtSign,
   Calendar,
-  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Database,
   Download,
@@ -14,6 +16,7 @@ import {
   FileJson,
   Flame,
   Gauge,
+  Globe,
   Hash,
   History,
   KeyRound,
@@ -31,7 +34,6 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Square,
   Sun,
   Terminal,
   User,
@@ -223,6 +225,9 @@ export function ScraperConsole({
   const [maxScoreFilter, setMaxScoreFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [sortBy, setSortBy] = useState<"score_desc" | "score_asc" | "subs_desc" | "newest">("score_desc");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 24;
 
   // Lead Details Dialog state
   const [activeLead, setActiveLead] = useState<StoredLead | null>(null);
@@ -410,13 +415,14 @@ export function ScraperConsole({
     setMaxScoreFilter("");
     setDateFrom("");
     setDateTo("");
+    setPage(1);
   }
 
   const filteredLeads = useMemo(() => {
     const minS = minScoreFilter ? Number(minScoreFilter) : 0;
     const maxS = maxScoreFilter ? Number(maxScoreFilter) : 100;
 
-    return leads.filter((l) => {
+    const list = leads.filter((l) => {
       if (l.qualification_score < minS || l.qualification_score > maxS) return false;
       if (statusFilter !== "all" && l.status !== statusFilter) return false;
       if (runFilter !== "all" && l.run_id !== runFilter) return false;
@@ -448,6 +454,15 @@ export function ScraperConsole({
       }
       return true;
     });
+
+    list.sort((a, b) => {
+      if (sortBy === "score_asc") return a.qualification_score - b.qualification_score;
+      if (sortBy === "subs_desc") return b.yt_subs - a.yt_subs;
+      if (sortBy === "newest") return b.created_at.localeCompare(a.created_at);
+      return b.qualification_score - a.qualification_score;
+    });
+
+    return list;
   }, [
     leads,
     minScoreFilter,
@@ -460,7 +475,15 @@ export function ScraperConsole({
     dateFrom,
     dateTo,
     searchFilter,
+    sortBy,
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedLeads = useMemo(
+    () => filteredLeads.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredLeads, safePage]
+  );
 
   function exportCsv() {
     const headers = [
@@ -1070,501 +1093,442 @@ export function ScraperConsole({
             </div>
           )}
 
-          {/* 2. LEADS CRM (STANDARD FILTERS + FROM/TO DATE + BULK + EXPORT) */}
+          {/* 2. LEADS CRM (COMPACT TOOLBAR + CLEAN CLICKABLE CARDS + PAGINATION) */}
           {nav === "leads" && (
-            <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Card className="p-4 gap-1">
-                  <div className="text-xs text-muted-foreground">Total Leads</div>
-                  <div className="font-mono text-2xl font-bold">{leads.length}</div>
-                </Card>
-                <Card className="p-4 gap-1">
-                  <div className="text-xs text-muted-foreground">Reachable Contacts</div>
-                  <div className="font-mono text-2xl font-bold">{reachableCount}</div>
-                </Card>
-                <Card className="p-4 gap-1">
-                  <div className="text-xs text-muted-foreground">Converted Clients</div>
-                  <div className="font-mono text-2xl font-bold text-emerald-400">{convertedCount}</div>
-                </Card>
+            <div className="space-y-4">
+              {/* Compact Inline KPI Strip */}
+              <div className="grid grid-cols-3 gap-3">
+                <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5">
+                  <span className="text-xs text-muted-foreground">Total Leads</span>
+                  <span className="font-mono text-lg font-bold">{leads.length}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5">
+                  <span className="text-xs text-muted-foreground">Reachable</span>
+                  <span className="font-mono text-lg font-bold">{reachableCount}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5">
+                  <span className="text-xs text-muted-foreground">Converted</span>
+                  <span className="font-mono text-lg font-bold text-emerald-500">{convertedCount}</span>
+                </div>
               </div>
 
-              <Card>
-                <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <CardTitle className="text-base">
-                      Filtered Leads ({filteredLeads.length})
-                    </CardTitle>
-                    <CardDescription>
-                      Filter by date range, status, contact type, score, or run — then export to CSV or JSON.
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" onClick={resetFilters}>
-                      <RotateCcw className="size-3.5" />
-                      Reset Filters
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0 || isDemo} onClick={exportCsv}>
-                      <Download className="size-3.5" />
-                      Export CSV
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0 || isDemo} onClick={exportJson}>
-                      <FileJson className="size-3.5" />
-                      Export JSON
-                    </Button>
-                  </div>
-                </CardHeader>
-                <Separator />
-                <CardContent className="grid gap-4">
-                  {/* Standard Filter Bar */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="grid gap-1">
-                      <Label>Search</Label>
-                      <Input
-                        placeholder="Name, @ig, email, WhatsApp..."
-                        value={searchFilter}
-                        onChange={(e) => setSearchFilter(e.target.value)}
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>Status</Label>
-                      <Select value={statusFilter} onValueChange={setStatusFilter}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Statuses</SelectItem>
-                          <SelectItem value="not_converted">Not Converted</SelectItem>
-                          <SelectItem value="contacted">Contacted</SelectItem>
-                          <SelectItem value="replied">Replied</SelectItem>
-                          <SelectItem value="converted">Converted</SelectItem>
-                          <SelectItem value="archived">Archived</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>From Date</Label>
-                      <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>To Date</Label>
-                      <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>Contact Reachability</Label>
-                      <Select value={contactFilter} onValueChange={setContactFilter}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Leads</SelectItem>
-                          <SelectItem value="any">Any Contact Info</SelectItem>
-                          <SelectItem value="email">Has Email</SelectItem>
-                          <SelectItem value="whatsapp">Has WhatsApp</SelectItem>
-                          <SelectItem value="instagram">Has Instagram</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>Scrape Run</Label>
-                      <Select value={runFilter} onValueChange={setRunFilter}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Runs</SelectItem>
-                          {runs
-                            .filter((r) => r.mode === "live")
-                            .map((r) => (
-                              <SelectItem key={r.id} value={r.id}>
-                                {r.created_at.slice(0, 10)} · {r.display_name} ({r.leads_found})
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>Score Range (Min – Max)</Label>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          max={100}
-                          placeholder="0"
-                          value={minScoreFilter}
-                          onChange={(e) => setMinScoreFilter(e.target.value)}
-                        />
-                        <span className="text-xs text-muted-foreground">–</span>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={100}
-                          placeholder="100"
-                          value={maxScoreFilter}
-                          onChange={(e) => setMaxScoreFilter(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label>Pitch Angle / Website</Label>
-                      <Select value={pitchFilter} onValueChange={setPitchFilter}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Pitch Angles</SelectItem>
-                          <SelectItem value="new_site">New Site Needed</SelectItem>
-                          <SelectItem value="upgrade_site">Upgrade Existing Site</SelectItem>
-                          <SelectItem value="low_priority">Good Site (Low Priority)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex items-end justify-between rounded-xl border border-border px-3 py-2">
-                      <Label className="text-xs">Bio-Link Only</Label>
-                      <Switch checked={websiteGapOnly} onCheckedChange={setWebsiteGapOnly} />
-                    </div>
+              {/* Single-Row Toolbar */}
+              <Card className="p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      className="pl-8 h-9"
+                      placeholder="Search name, @ig, email, WhatsApp..."
+                      value={searchFilter}
+                      onChange={(e) => {
+                        setSearchFilter(e.target.value);
+                        setPage(1);
+                      }}
+                    />
                   </div>
 
-                  {/* Bulk Action Bar */}
-                  {selectedIds.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs">
-                      <span className="font-semibold">{selectedIds.length} selected</span>
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => bulkUpdateStatus("contacted")}>
-                          Mark Contacted
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => bulkUpdateStatus("converted")}>
-                          Mark Converted
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus("archived")}>
-                          Archive
-                        </Button>
-                      </div>
-                    </div>
-                  )}
+                  <Select
+                    value={statusFilter}
+                    onValueChange={(v) => {
+                      setStatusFilter(v);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[150px] h-9">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="not_converted">Not Converted</SelectItem>
+                      <SelectItem value="contacted">Contacted</SelectItem>
+                      <SelectItem value="replied">Replied</SelectItem>
+                      <SelectItem value="converted">Converted</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                  {filteredLeads.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground space-y-3">
-                      <p className="font-semibold text-foreground">No matching leads</p>
-                      <p className="mx-auto max-w-md">
-                        Adjust your filters or run a live discovery search to populate leads here.
-                      </p>
-                      <Button type="button" size="sm" onClick={() => setNav("scraper")}>
-                        Go to Scraper
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 gap-2 px-2"
-                          onClick={() =>
-                            setSelectedIds(allFilteredSelected ? [] : filteredLeads.map((l) => l.id))
-                          }
-                        >
-                          {allFilteredSelected ? (
-                            <CheckSquare className="size-3.5 text-primary" />
-                          ) : (
-                            <Square className="size-3.5" />
-                          )}
-                          {allFilteredSelected ? "Deselect All" : "Select All Filtered"}
-                        </Button>
-                        <span>Click any card to open full Lead Details</span>
-                      </div>
+                  <Select
+                    value={sortBy}
+                    onValueChange={(v) => {
+                      setSortBy(v as typeof sortBy);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="w-[165px] h-9">
+                      <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                      <SelectValue placeholder="Sort by" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="score_desc">Highest Score</SelectItem>
+                      <SelectItem value="score_asc">Lowest Score</SelectItem>
+                      <SelectItem value="subs_desc">Most Subscribers</SelectItem>
+                      <SelectItem value="newest">Newest First</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {filteredLeads.map((lead) => {
-                          const checked = selectedIds.includes(lead.id);
-                          return (
-                            <Card
-                              key={lead.id}
-                              className="group relative justify-between gap-4 p-4 transition-all hover:border-primary/50 hover:shadow-md"
-                            >
-                              <div className="space-y-3">
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="size-6 shrink-0"
-                                      onClick={() =>
-                                        setSelectedIds((prev) =>
-                                          checked ? prev.filter((x) => x !== lead.id) : [...prev, lead.id]
-                                        )
-                                      }
-                                    >
-                                      {checked ? (
-                                        <CheckSquare className="size-4 text-primary" />
-                                      ) : (
-                                        <Square className="size-4 text-muted-foreground" />
-                                      )}
-                                    </Button>
-                                    <Link
-                                      href={`/leads/${lead.id}`}
-                                      className="truncate font-semibold hover:text-primary"
-                                    >
-                                      {lead.band_name}
-                                    </Link>
-                                  </div>
-                                  <Badge variant="amber" className="shrink-0 font-mono">
-                                    {lead.qualification_score}
-                                  </Badge>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1.5">
-                                  <Badge variant={lead.status === "converted" ? "emerald" : "outline"}>
-                                    {formatStatusLabel(lead.status)}
-                                  </Badge>
-                                  {lead.pitch_angle === "upgrade_site" ? (
-                                    <Badge variant="amber">Upgrade Site</Badge>
-                                  ) : lead.pitch_angle === "new_site" ? (
-                                    <Badge variant="emerald">New Site</Badge>
-                                  ) : null}
-                                  {lead.last_active_days != null && (
-                                    <Badge variant="secondary" className="font-mono text-[10px]">
-                                      {lead.last_active_days}d ago
-                                    </Badge>
-                                  )}
-                                </div>
-
-                                <div className="grid gap-1 text-xs text-muted-foreground">
-                                  <div className="truncate font-mono">
-                                    {lead.email || lead.whatsapp || "No direct email/WA"}
-                                  </div>
-                                  <div className="flex items-center justify-between">
-                                    <span>{lead.ig_handle ? `@${lead.ig_handle}` : lead.city || "YouTube"}</span>
-                                    <span className="font-mono">{lead.yt_subs.toLocaleString()} subs</span>
-                                  </div>
-                                </div>
-
-                                {lead.fired_signals && lead.fired_signals.length > 0 && (
-                                  <div className="flex flex-wrap gap-1">
-                                    {lead.fired_signals.slice(0, 2).map((s) => (
-                                      <Badge key={s} variant="outline" className="text-[10px]">
-                                        {s}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              <Button variant="outline" size="sm" asChild className="w-full">
-                                <Link href={`/leads/${lead.id}`}>
-                                  Open Lead Details
-                                  <ArrowUpRight className="size-3.5" />
-                                </Link>
-                              </Button>
-                            </Card>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Persistent Lead Details & Conversion Modal */}
-              <Dialog open={Boolean(activeLead)} onOpenChange={(open) => !open && setActiveLead(null)}>
-                <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-                  {activeLead && (
-                    <>
-                      <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                          <span>{activeLead.band_name}</span>
-                          <Badge variant="amber" className="font-mono">
-                            {activeLead.qualification_score}/100
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                        <SlidersHorizontal className="size-3.5" />
+                        Filters
+                        {(runFilter !== "all" ||
+                          contactFilter !== "all" ||
+                          pitchFilter !== "all" ||
+                          websiteGapOnly ||
+                          minScoreFilter ||
+                          maxScoreFilter ||
+                          dateFrom ||
+                          dateTo) && (
+                          <Badge variant="amber" className="ml-0.5 px-1.5 py-0 text-[10px]">
+                            Active
                           </Badge>
-                        </DialogTitle>
+                        )}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle>Filter Leads</DialogTitle>
                         <DialogDescription>
-                          {activeLead.city} · Discovered {activeLead.created_at.slice(0, 10)}
+                          Narrow down leads by contact channel, score, pitch angle, scrape run, or date range.
                         </DialogDescription>
                       </DialogHeader>
-
-                      <div className="grid gap-5 text-sm">
-                        {/* Quick Contact Links */}
-                        <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/40 p-3">
-                          {activeLead.email && (
-                            <Button variant="outline" size="sm" asChild>
-                              <a href={`mailto:${activeLead.email}`}>
-                                <Mail className="size-3.5" />
-                                {activeLead.email}
-                              </a>
-                            </Button>
-                          )}
-                          {activeLead.whatsapp && (
-                            <Button variant="outline" size="sm" asChild>
-                              <a
-                                href={`https://wa.me/${activeLead.whatsapp.replace(/\D/g, "")}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <MessageCircle className="size-3.5" />
-                                WhatsApp
-                              </a>
-                            </Button>
-                          )}
-                          {activeLead.ig_handle && (
-                            <Button variant="outline" size="sm" asChild>
-                              <a
-                                href={`https://instagram.com/${activeLead.ig_handle}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <ExternalLink className="size-3.5" />@{activeLead.ig_handle}
-                              </a>
-                            </Button>
-                          )}
-                          {activeLead.website_url && (
-                            <Button variant="outline" size="sm" asChild>
-                              <a href={activeLead.website_url} target="_blank" rel="noopener noreferrer">
-                                <ExternalLink className="size-3.5" />
-                                Website ({activeLead.website_status || "link"})
-                              </a>
-                            </Button>
-                          )}
-                        </div>
-
-                        {/* Universal Enrichment Signals (for n8n + AI) */}
-                        {(activeLead.pitch_angle ||
-                          activeLead.last_active_days != null ||
-                          (activeLead.fired_signals && activeLead.fired_signals.length > 0) ||
-                          activeLead.enrichment?.website_audit) && (
-                          <div className="grid gap-2 rounded-xl border border-border bg-muted/20 p-3 text-xs">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {activeLead.pitch_angle && (
-                                <Badge variant={activeLead.pitch_angle === "upgrade_site" ? "amber" : "emerald"}>
-                                  Pitch: {activeLead.pitch_angle.replace("_", " ")}
-                                </Badge>
-                              )}
-                              {activeLead.last_active_days != null && (
-                                <Badge variant="outline">Active {activeLead.last_active_days}d ago</Badge>
-                              )}
-                              {activeLead.email_type && (
-                                <Badge variant="outline">Email: {activeLead.email_type}</Badge>
-                              )}
-                              {activeLead.fired_signals?.map((sig) => (
-                                <Badge key={sig} variant="secondary">
-                                  {sig}
-                                </Badge>
-                              ))}
-                            </div>
-                            {activeLead.enrichment?.website_audit?.issues &&
-                              activeLead.enrichment.website_audit.issues.length > 0 && (
-                                <div className="text-muted-foreground">
-                                  Site Audit Issues:{" "}
-                                  <span className="font-mono text-foreground">
-                                    {activeLead.enrichment.website_audit.issues.join(", ")}
-                                  </span>
-                                </div>
-                              )}
-                          </div>
-                        )}
-
-                        {/* Status & Follow-up */}
+                      <div className="grid gap-4 py-2">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="grid gap-1.5">
-                            <Label>Conversion Status</Label>
-                            <Select value={editStatus} onValueChange={(v) => setEditStatus(v as LeadStatus)}>
+                            <Label>From Date</Label>
+                            <Input
+                              type="date"
+                              value={dateFrom}
+                              onChange={(e) => {
+                                setDateFrom(e.target.value);
+                                setPage(1);
+                              }}
+                            />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label>To Date</Label>
+                            <Input
+                              type="date"
+                              value={dateTo}
+                              onChange={(e) => {
+                                setDateTo(e.target.value);
+                                setPage(1);
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid gap-1.5">
+                            <Label>Contact Reachability</Label>
+                            <Select
+                              value={contactFilter}
+                              onValueChange={(v) => {
+                                setContactFilter(v);
+                                setPage(1);
+                              }}
+                            >
                               <SelectTrigger>
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="not_converted">Not Converted</SelectItem>
-                                <SelectItem value="contacted">Contacted</SelectItem>
-                                <SelectItem value="replied">Replied</SelectItem>
-                                <SelectItem value="converted">Converted (Client)</SelectItem>
-                                <SelectItem value="archived">Archived</SelectItem>
+                                <SelectItem value="all">All Leads</SelectItem>
+                                <SelectItem value="any">Any Contact Info</SelectItem>
+                                <SelectItem value="email">Has Email</SelectItem>
+                                <SelectItem value="whatsapp">Has WhatsApp</SelectItem>
+                                <SelectItem value="instagram">Has Instagram</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
+
                           <div className="grid gap-1.5">
-                            <Label>
-                              <Calendar className="size-3.5 text-primary" />
-                              Follow-up Date
-                            </Label>
-                            <Input
-                              type="date"
-                              value={editFollowUp}
-                              onChange={(e) => setEditFollowUp(e.target.value)}
-                            />
+                            <Label>Pitch Angle / Website</Label>
+                            <Select
+                              value={pitchFilter}
+                              onValueChange={(v) => {
+                                setPitchFilter(v);
+                                setPage(1);
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">All Pitch Angles</SelectItem>
+                                <SelectItem value="new_site">New Site Needed</SelectItem>
+                                <SelectItem value="upgrade_site">Upgrade Existing Site</SelectItem>
+                                <SelectItem value="low_priority">Good Site (Low Priority)</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </div>
                         </div>
 
                         <div className="grid gap-1.5">
-                          <Label>Outreach &amp; Consultation Notes</Label>
-                          <Textarea
-                            rows={2}
-                            placeholder="Add outreach notes, call summary, or pricing discussion..."
-                            value={editNotes}
-                            onChange={(e) => setEditNotes(e.target.value)}
+                          <Label>Scrape Run</Label>
+                          <Select
+                            value={runFilter}
+                            onValueChange={(v) => {
+                              setRunFilter(v);
+                              setPage(1);
+                            }}
+                          >
+                            <SelectTrigger>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">All Runs</SelectItem>
+                              {runs
+                                .filter((r) => r.mode === "live")
+                                .map((r) => (
+                                  <SelectItem key={r.id} value={r.id}>
+                                    {r.created_at.slice(0, 10)} · {r.display_name} ({r.leads_found})
+                                  </SelectItem>
+                                ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid gap-1.5">
+                          <Label>Score Range (Min – Max)</Label>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              placeholder="0"
+                              value={minScoreFilter}
+                              onChange={(e) => {
+                                setMinScoreFilter(e.target.value);
+                                setPage(1);
+                              }}
+                            />
+                            <span className="text-xs text-muted-foreground">–</span>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              placeholder="100"
+                              value={maxScoreFilter}
+                              onChange={(e) => {
+                                setMaxScoreFilter(e.target.value);
+                                setPage(1);
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-xl border border-border px-3 py-2.5">
+                          <div>
+                            <Label className="text-xs font-medium">Bio-Link Only</Label>
+                            <p className="text-[11px] text-muted-foreground">
+                              Only leads using Linktree / Beacons / link-in-bio
+                            </p>
+                          </div>
+                          <Switch
+                            checked={websiteGapOnly}
+                            onCheckedChange={(c) => {
+                              setWebsiteGapOnly(c);
+                              setPage(1);
+                            }}
                           />
                         </div>
 
-                        {/* Client Deliverables (Rich Details) */}
-                        <div className="grid gap-3 rounded-xl border border-border p-4">
-                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Client Details &amp; Deliverables (For Converted Clients)
-                          </div>
-                          <div className="grid gap-1.5">
-                            <Label>Custom Domain</Label>
-                            <Input
-                              placeholder="e.g. deccanecho.in"
-                              value={editDomain}
-                              onChange={(e) => setEditDomain(e.target.value)}
-                            />
-                          </div>
-                          <div className="grid gap-1.5">
-                            <Label>Past Venues / Credits</Label>
-                            <Input
-                              placeholder="e.g. Hard Rock Cafe, Moonshine Project"
-                              value={editVenues}
-                              onChange={(e) => setEditVenues(e.target.value)}
-                            />
-                          </div>
-                          <div className="grid gap-1.5">
-                            <Label>Testimonials</Label>
-                            <Textarea
-                              rows={2}
-                              placeholder="Paste client testimonials or reviews..."
-                              value={editTestimonials}
-                              onChange={(e) => setEditTestimonials(e.target.value)}
-                            />
-                          </div>
-                        </div>
-
-                        <Button type="button" disabled={savingLead || isDemo} onClick={saveLeadDetails}>
-                          {savingLead ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                          {isDemo ? "Save Disabled in Demo Mode" : "Save Changes"}
-                        </Button>
-
-                        {/* Activity Timeline */}
-                        <div className="grid gap-2">
-                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Activity History
-                          </div>
-                          <div className="grid gap-2 max-h-40 overflow-y-auto">
-                            {activeLead.activity_log.map((act) => (
-                              <div
-                                key={act.id}
-                                className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
-                              >
-                                <span>{act.summary}</span>
-                                <span className="font-mono text-[10px] text-muted-foreground">
-                                  {act.created_at.slice(0, 16).replace("T", " ")}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="flex justify-end pt-1">
+                          <Button variant="outline" size="sm" onClick={resetFilters}>
+                            <RotateCcw className="size-3.5" />
+                            Reset All Filters
+                          </Button>
                         </div>
                       </div>
-                    </>
+                    </DialogContent>
+                  </Dialog>
+
+                  {(searchFilter ||
+                    statusFilter !== "all" ||
+                    runFilter !== "all" ||
+                    contactFilter !== "all" ||
+                    pitchFilter !== "all" ||
+                    websiteGapOnly ||
+                    minScoreFilter ||
+                    maxScoreFilter ||
+                    dateFrom ||
+                    dateTo) && (
+                    <Button variant="ghost" size="sm" className="h-9 px-2.5" onClick={resetFilters}>
+                      <RotateCcw className="size-3.5" />
+                      Reset
+                    </Button>
                   )}
-                </DialogContent>
-              </Dialog>
-            </>
+
+                  <div className="ml-auto flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9"
+                      disabled={filteredLeads.length === 0 || isDemo}
+                      onClick={exportCsv}
+                    >
+                      <Download className="size-3.5" />
+                      CSV
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9"
+                      disabled={filteredLeads.length === 0 || isDemo}
+                      onClick={exportJson}
+                    >
+                      <FileJson className="size-3.5" />
+                      JSON
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Results Header */}
+              <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+                <span>
+                  {filteredLeads.length === 0
+                    ? "0 leads matching filters"
+                    : `Showing ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(
+                        safePage * PAGE_SIZE,
+                        filteredLeads.length
+                      )} of ${filteredLeads.length} leads`}
+                </span>
+                <span>Click any card to open full Lead Details</span>
+              </div>
+
+              {/* Clean Clickable Card Grid */}
+              {filteredLeads.length === 0 ? (
+                <Card className="border-dashed p-10 text-center text-sm text-muted-foreground space-y-3">
+                  <p className="font-semibold text-foreground">No matching leads</p>
+                  <p className="mx-auto max-w-md">
+                    Adjust your filters or run a live discovery search to populate leads here.
+                  </p>
+                  <div>
+                    <Button type="button" size="sm" onClick={() => setNav("scraper")}>
+                      Go to Scraper
+                    </Button>
+                  </div>
+                </Card>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {paginatedLeads.map((lead) => (
+                      <Link
+                        key={lead.id}
+                        href={`/leads/${lead.id}`}
+                        className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Card className="h-full justify-between gap-3 p-4 transition-all group-hover:border-primary/60 group-hover:bg-accent/25 group-hover:shadow-md">
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="truncate font-semibold text-sm group-hover:text-primary transition-colors">
+                                  {lead.band_name}
+                                </span>
+                                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-hover:text-primary" />
+                              </div>
+                              <Badge
+                                variant={lead.qualification_score >= 55 ? "amber" : "secondary"}
+                                className="shrink-0 font-mono text-xs"
+                              >
+                                {lead.qualification_score}
+                              </Badge>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant={lead.status === "converted" ? "emerald" : "outline"} className="text-[11px]">
+                                {formatStatusLabel(lead.status)}
+                              </Badge>
+                              {lead.pitch_angle === "upgrade_site" ? (
+                                <Badge variant="amber" className="text-[11px]">Upgrade Site</Badge>
+                              ) : lead.pitch_angle === "new_site" ? (
+                                <Badge variant="emerald" className="text-[11px]">New Site</Badge>
+                              ) : null}
+                              {lead.last_active_days != null && (
+                                <Badge variant="secondary" className="font-mono text-[10px]">
+                                  {lead.last_active_days}d ago
+                                </Badge>
+                              )}
+                            </div>
+
+                            <div className="grid gap-1 text-xs text-muted-foreground pt-0.5">
+                              <div className="flex items-center gap-1.5 truncate font-mono">
+                                {lead.email ? (
+                                  <>
+                                    <Mail className="size-3 shrink-0 text-primary/80" />
+                                    <span className="truncate">{lead.email}</span>
+                                  </>
+                                ) : lead.whatsapp ? (
+                                  <>
+                                    <MessageCircle className="size-3 shrink-0 text-emerald-500" />
+                                    <span className="truncate">{lead.whatsapp}</span>
+                                  </>
+                                ) : lead.website_url ? (
+                                  <>
+                                    <Globe className="size-3 shrink-0 text-muted-foreground" />
+                                    <span className="truncate">{lead.website_url}</span>
+                                  </>
+                                ) : (
+                                  <span className="text-muted-foreground/70">No direct email/WA</span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-between">
+                                <span className="truncate">
+                                  {lead.ig_handle ? `@${lead.ig_handle}` : lead.city || "YouTube"}
+                                </span>
+                                <span className="font-mono shrink-0">{lead.yt_subs.toLocaleString()} subs</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {lead.fired_signals && lead.fired_signals.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-1 border-t border-border/50">
+                              {lead.fired_signals.slice(0, 2).map((s) => (
+                                <Badge key={s} variant="outline" className="text-[10px] font-normal">
+                                  {s}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+
+                  {/* Pagination Bar */}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
+                      <span className="text-muted-foreground">
+                        Page <span className="font-mono font-semibold text-foreground">{safePage}</span> of{" "}
+                        <span className="font-mono font-semibold text-foreground">{totalPages}</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={safePage <= 1}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        >
+                          <ChevronLeft className="size-3.5" />
+                          Previous
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        >
+                          Next
+                          <ChevronRight className="size-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           )}
 
           {/* 3. RUN HISTORY */}
