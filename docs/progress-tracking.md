@@ -1,23 +1,21 @@
 # Progress Tracking — `lead-forge-web`
 
-**Status:** Scraper Console & Swappable Views Built and Verified
-**Last Updated:** 2026-12-08
+**Status:** Core Platform, Enriched CRM, JWKS Auth & Team Management Live
+**Last Updated:** 2026-12-10
 
 ## Completed
-- [x] Scaffold Next.js 15 App Router project (`lead-forge-web`) with `.gitignore`, `README.md`, `AGENTS.md`, and security headers
-- [x] Build Scraper Console at `/` (`ScraperConsole.tsx`, `/api/profiles`, `/api/leads`, `/api/scrape`, `/api/runs`) with customized scraping options, Light/Dark mode, Run History, From/To date & standard filters, and CSV/JSON Export
-- [x] Add Prisma schema (`prisma/schema.prisma`) and `admin` / `demo` RBAC (`auth.ts`, `middleware.ts`, PII masking, `/login`)
-- [x] Run live YouTube discovery batch (`music-bands-hyderabad`: `193` unique leads, `68` reachable, `901u` quota)
-- [x] Implement `/preview/[slug]` and `/client/[slug]` sharing `LeadSiteView.tsx` with 3 theme presets (`dark_stage`, `minimal_editorial`, `vibrant_studio`), `past_venues`, and `testimonials`
-- [x] Implement `BookingForm` (`/api/booking`) and `ClaimSiteButton` (`/api/claim`)
-- [x] Verify `npm run build` and live rendering in Chrome
+- [x] Scaffold Next.js 15 App Router project (`lead-forge-web`) with Prisma v7 (`prisma/schema.prisma`, `prisma.config.ts`, `prisma/seed.mjs`) and security headers (`next.config.ts`)
+- [x] Build unified `AppShell` (`AppShell.tsx`) with AI-chatbot-style collapsible sidebar, mobile drawer, Top Navbar, right-edge viewport scrollbar, and global Light/Dark theme
+- [x] Build Scraper Console (`ScraperConsole.tsx`), checkbox-free paginated Leads Card Grid (`24/page`, sort, Filters dialog, CSV/JSON export), Run History, Profile, and 2-column Settings
+- [x] Add server-side pagination/filtering in `/api/leads` (`queryLeads`) and batch Supabase enrichment sync in `storage.ts`
+- [x] Build `/leads/[id]` (`LeadDetailView.tsx`) with in-page breadcrumbs, Website Audit findings, bio/top videos, CRM editor, and `/api/leads/pitch` n8n webhook trigger
+- [x] Implement JWKS JWT verification (`jose`, `src/lib/jwt.ts`), refresh token rotation (`/api/auth/refresh`), logout revocation (`/api/auth/logout`), password recovery (`/forgot-password`, `/reset-password`), and `admin` vs `demo` RBAC
+- [x] Build **Team & Users** management (`TeamManagement.tsx`, `/api/users`) synced with Supabase Auth Admin API + `user_profiles`
+- [x] Add custom SVG `BrandLogo` / favicon (`icon.svg`), `manifest.webmanifest`, `robots.txt`, `/api/health`, and RBAC-aware `not-found.tsx`, `error.tsx`, `global-error.tsx`, `loading.tsx`
+- [x] Verify `npm run build` (25 routes) and live UI/API flows in Chrome on `http://localhost:3001`
 
 ## Next / Pending
-- [ ] **UI/UX Redesign (Console):** Sidebar rail + command header + split workspace + slide-over Lead Inspector Sheet (edit testimonials/venues/theme per lead)
-- [ ] **Theme Differentiation:** Distinct layouts & visual craft for `dark_stage` (concert poster + hero video), `minimal_editorial` (warm ivory magazine + hairline rules), and `vibrant_studio` (mesh gradient + bold cards)
-- [ ] **Authentication:** Add `/login`, `/auth/callback`, and `middleware.ts` (Supabase Auth + `ADMIN_EMAILS` allowlist) protecting `/` and admin `/api/*` while keeping `/preview/[slug]` and `/client/[slug]` public
-- [ ] Install `httpx` in `lead-forge-engine/.venv` and run live discovery from the Scraper Console
-- [ ] Connect live Supabase `leads` and `brand_kits` tables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`)
-- [ ] Add Cloudflare Turnstile widget to `BookingForm` and wire `N8N_BOOKING_WEBHOOK_URL`
-- [ ] Implement real SHA-256 `claim_tokens` persistence and email verification in `/api/claim`
-- [ ] Deploy `lead-forge-web` to Cloudflare Pages
+- [ ] Add **Cloudflare Turnstile** bot protection on `/login`, `/forgot-password`, and `BookingForm`
+- [ ] Create real Admin user in Supabase Auth and set `ADMIN_EMAILS` in production `.env`
+- [ ] Wire live `N8N_PITCH_WEBHOOK_URL` and `N8N_BOOKING_WEBHOOK_URL` workflows
+- [ ] Deploy `lead-forge-web` to Cloudflare Pages / Vercel

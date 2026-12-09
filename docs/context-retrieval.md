@@ -1,24 +1,24 @@
 # Context Retrieval — `lead-forge-web`
 
 ## Role in System
-Next.js App Router frontend serving:
-1. **Scraper Console (`/`)** — Customized scraping configurator (`NicheProfile` presets, keywords, hashtags, platform toggles, caps, 100-pt rubric validator, Dry-Run & Live Discovery execution, and Scraped Leads table).
-2. **Swappable Views (`/preview/[slug]`, `/client/[slug]`)** — Pitch and live client views backed by Supabase `BrandKit` / lead data (with local sample fallbacks) and n8n webhook integrations.
+Next.js 15 App Router frontend serving:
+1. **Scraper Console & CRM (`/`, `/leads/[id]`)** — Shared `AppShell` (`src/components/AppShell.tsx`) with collapsible sidebar, Top Navbar, customized `NicheProfile` configurator, Dry-Run/Live Discovery execution, paginated Leads Card Grid (`/api/leads`), Lead Detail inspector (`LeadDetailView.tsx`), Team & User Management (`TeamManagement.tsx`, `/api/users`), Run History, and CSV/JSON Export.
+2. **Swappable Public Views (`/preview/[slug]`, `/client/[slug]`)** — Pitch and live client views backed by Supabase `BrandKit` / lead data (with local sample fallbacks) and n8n webhook integrations.
 
 ## Key Files
-- `src/app/page.tsx` & `src/components/ScraperConsole.tsx` — Scraper Console UI loading presets from `../docs/lead-forge/schemas/examples/` and leads from `../lead-forge-engine/leads.csv`.
-- `src/app/api/profiles/route.ts`, `src/app/api/leads/route.ts`, `src/app/api/scrape/route.ts` — Local API endpoints executing `../lead-forge-engine/run_discovery.py`.
-- `src/app/preview/[slug]/page.tsx` & `src/app/client/[slug]/page.tsx` — Pitch and live client routes sharing `src/components/LeadSiteView.tsx`.
-- `src/lib/brandkits.ts` — `BrandKit` interface (`past_venues`, `testimonials`, etc.), Supabase REST fetch (`SUPABASE_URL` + `SUPABASE_ANON_KEY`), and 3 sample presets.
-- `src/components/BookingForm.tsx` & `src/app/api/booking/route.ts` — Client-generated `submission_id` UUID + optional `N8N_BOOKING_WEBHOOK_URL` forwarding.
-- `src/components/ClaimSiteButton.tsx` & `src/app/api/claim/route.ts` — "Claim this site" verification modal.
-- `next.config.ts` — Security headers (`X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+- `src/components/AppShell.tsx` — Unified collapsible sidebar (`w-60` <-> `w-[68px]`), mobile slide-over drawer, Top Navbar (`h-14`), global Light/Dark theme persistence, and `Sign Out` button.
+- `src/components/ScraperConsole.tsx` — Scraper configurator, checkbox-free paginated Leads CRM (`PAGE_SIZE = 24`), Run History, Profile, and Settings views.
+- `src/components/LeadDetailView.tsx` & `src/app/leads/[id]/page.tsx` — Lead detail page with in-page `Home > Leads > {name}` breadcrumb, Website Audit findings, extracted bio/videos, CRM editor, and **Send to n8n Pitch** (`/api/leads/pitch`).
+- `src/components/TeamManagement.tsx` & `src/app/api/users/route.ts` — Admin-only CRUD for platform users via Supabase Auth Admin API + `user_profiles`.
+- `src/lib/jwt.ts`, `src/lib/auth.ts`, `src/middleware.ts` — JWKS JWT verification (`jose`), automatic refresh token rotation (`/api/auth/refresh`), logout revocation (`/api/auth/logout`), and `admin` vs `demo` RBAC + PII masking.
+- `src/lib/storage.ts` & `src/app/api/leads/route.ts` — Supabase REST (`queryLeads` server-side pagination/filtering + batch upsert) with local JSON fallback (`../lead-forge-engine/data/`).
+- `prisma/schema.prisma`, `prisma.config.ts`, `prisma/seed.mjs` — Prisma v7 schema, migrations, and `user_profiles` seed.
+- `next.config.ts` — Security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`).
 
 ## Auth & Hosting Boundary
-- **Public:** `/preview/[slug]`, `/client/[slug]`, `/api/booking`, `/api/claim`, `/login`, `/auth/callback`.
-- **Protected (Supabase Auth + `ADMIN_EMAILS` in `middleware.ts`):** `/`, `/api/scrape`, `/api/leads`, `/api/profiles`.
-- **Execution Mode:** Local dev shells out to `../lead-forge-engine/run_discovery.py`; hosted mode triggers an authenticated n8n/GitHub Actions runner and reads from Supabase.
+- **Public:** `/login`, `/forgot-password`, `/reset-password`, `/preview/[slug]`, `/client/[slug]`, `/api/booking`, `/api/claim`, `/api/auth/*`, `/api/health`, `/icon.svg`, `/manifest.webmanifest`, `/robots.txt`.
+- **Protected (JWKS JWT + `ADMIN_EMAILS` / `user_profiles.role = 'admin'` or `DEMO_ENABLED=true`):** `/`, `/leads/[id]`, `/api/leads/*`, `/api/scrape`, `/api/users`, `/api/env-status`, `/api/profiles`, `/api/runs`.
 
 ## Run & Deploy
-- Local dev: `npm run dev` (or `npm run build && npm run start`).
-- Recommended free commercial hosting: **Cloudflare Pages** (GitHub repo `lead-forge-web`).
+- Local dev / prod on macOS: `NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem PORT=3001 npm run start` (after `npm run build`).
+- Recommended free commercial hosting: **Cloudflare Pages** (GitHub repo `CVSCharan/lead-forge-web`).
