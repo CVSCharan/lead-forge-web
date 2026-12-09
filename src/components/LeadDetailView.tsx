@@ -12,6 +12,7 @@ import {
   Mail,
   MessageCircle,
   Save,
+  Send,
   Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +41,32 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
   const [venues, setVenues] = useState(initialLead.client_details?.past_venues || "");
   const [testimonials, setTestimonials] = useState(initialLead.client_details?.testimonials || "");
   const [saving, setSaving] = useState(false);
+  const [pitching, setPitching] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
+
+  async function handlePitch() {
+    setPitching(true);
+    setSavedMsg("");
+    try {
+      const res = await fetch("/api/leads/pitch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_id: lead.id, custom_note: notes }),
+      });
+      const data = (await res.json()) as { ok?: boolean; mode?: string; message?: string; error?: string };
+      if (res.ok && data.ok) {
+        setSavedMsg(
+          data.mode === "n8n"
+            ? "Lead sent to n8n AI Pitch workflow!"
+            : data.message || "Pitch payload generated (preview mode)."
+        );
+      } else {
+        setSavedMsg(data.error || "Could not trigger pitch webhook.");
+      }
+    } finally {
+      setPitching(false);
+    }
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -312,10 +338,22 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
                 />
               </div>
 
-              <Button type="button" disabled={saving || isDemo} onClick={handleSave} className="w-full">
-                {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                {isDemo ? "Editing Disabled in Demo Mode" : "Save Lead Details"}
-              </Button>
+              <div className="grid gap-2">
+                <Button type="button" disabled={saving || isDemo} onClick={handleSave} className="w-full">
+                  {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                  {isDemo ? "Editing Disabled in Demo Mode" : "Save Lead Details"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pitching || isDemo}
+                  onClick={handlePitch}
+                  className="w-full"
+                >
+                  {pitching ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                  Send to n8n Pitch
+                </Button>
+              </div>
 
               {savedMsg && (
                 <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-500">

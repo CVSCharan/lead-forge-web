@@ -1,9 +1,36 @@
 import { NextResponse } from "next/server";
 import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
-import { type ClientDetails, getAllLeads, type LeadStatus, updateLeadRecord } from "@/lib/storage";
+import { type ClientDetails, getAllLeads, type LeadStatus, queryLeads, updateLeadRecord } from "@/lib/storage";
 
-export async function GET() {
-  const [leads, role] = await Promise.all([getAllLeads(), getCurrentRole()]);
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const role = await getCurrentRole();
+
+  if (searchParams.has("page") || searchParams.has("limit")) {
+    const result = await queryLeads({
+      page: Number(searchParams.get("page") || 1),
+      limit: Number(searchParams.get("limit") || 24),
+      search: searchParams.get("search") || undefined,
+      status: searchParams.get("status") || undefined,
+      run_id: searchParams.get("run_id") || undefined,
+      pitch_angle: searchParams.get("pitch_angle") || undefined,
+      contact: searchParams.get("contact") || undefined,
+      website_gap_only: searchParams.get("website_gap_only") === "true",
+      min_score: searchParams.has("min_score") ? Number(searchParams.get("min_score")) : undefined,
+      max_score: searchParams.has("max_score") ? Number(searchParams.get("max_score")) : undefined,
+      date_from: searchParams.get("date_from") || undefined,
+      date_to: searchParams.get("date_to") || undefined,
+      sort: (searchParams.get("sort") as "score_desc" | "score_asc" | "subs_desc" | "newest") || "score_desc",
+    });
+    return NextResponse.json({
+      ok: true,
+      role,
+      ...result,
+      leads: role === "demo" ? result.leads.map(maskLeadForDemo) : result.leads,
+    });
+  }
+
+  const leads = await getAllLeads();
   return NextResponse.json({
     ok: true,
     role,
