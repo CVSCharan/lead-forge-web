@@ -370,7 +370,9 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-6 space-y-6">{children}</main>
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 space-y-6">{children}</div>
+        </main>
       </div>
     </div>
   );

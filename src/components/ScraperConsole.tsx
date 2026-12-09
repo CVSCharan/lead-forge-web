@@ -1003,7 +1003,7 @@ export function ScraperConsole({
           {nav === "leads" && (
             <div className="space-y-4">
               {/* Compact Inline KPI Strip */}
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5">
                   <span className="text-xs text-muted-foreground">Total Leads</span>
                   <span className="font-mono text-lg font-bold">{leads.length}</span>
@@ -1319,7 +1319,7 @@ export function ScraperConsole({
                 </Card>
               ) : (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                     {paginatedLeads.map((lead) => (
                       <Link
                         key={lead.id}
