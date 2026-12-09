@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Eye, Flame, Home, Loader2, Lock, LogIn } from "lucide-react";
+import { Eye, Home, Loader2, Lock, LogIn } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,14 +63,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Flame className="size-4" />
-            </div>
-            <span className="text-lg font-bold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
-              Lead Forge
-            </span>
-          </div>
+          <BrandLogo size="md" />
           <Badge variant="outline">
             <Lock className="size-3" />
             Admin &amp; Demo Auth

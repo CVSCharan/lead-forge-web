@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Flame, KeyRound, Loader2, LogIn } from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2, LogIn } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,14 +50,7 @@ export default function ResetPasswordPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Flame className="size-4" />
-          </div>
-          <span className="text-lg font-bold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
-            Lead Forge
-          </span>
-        </div>
+        <BrandLogo size="md" />
 
         <Card>
           <CardHeader>

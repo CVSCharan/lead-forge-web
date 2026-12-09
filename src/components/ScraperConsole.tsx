@@ -14,7 +14,6 @@ import {
   Download,
   ExternalLink,
   FileJson,
-  Flame,
   Gauge,
   Globe,
   Hash,
@@ -41,6 +40,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -568,16 +568,8 @@ export function ScraperConsole({
       {/* Fixed Left Sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-border bg-card/70 p-4 md:flex overflow-y-auto">
         <div className="space-y-6">
-          <div className="flex items-center gap-2.5 px-2">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <Flame className="size-4" />
-            </div>
-            <div>
-              <div className="text-sm font-bold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
-                Lead Forge
-              </div>
-              <div className="text-[11px] text-muted-foreground">Lead Engine</div>
-            </div>
+          <div className="px-2">
+            <BrandLogo size="sm" showSubtitle />
           </div>
 
           <nav className="grid gap-1">
