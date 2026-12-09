@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -17,7 +18,12 @@ export async function POST(req: Request) {
       inquirer_name?: string;
       inquirer_contact?: string;
       event_details?: string;
+      turnstileToken?: string;
     };
+
+    if (!(await verifyTurnstileToken(body.turnstileToken, ip))) {
+      return NextResponse.json({ ok: false, error: "Bot verification failed." }, { status: 400 });
+    }
 
     if (!body.submission_id || !body.lead_slug || !body.inquirer_name || !body.inquirer_contact) {
       return NextResponse.json({ ok: false, error: "Missing required booking fields." }, { status: 400 });

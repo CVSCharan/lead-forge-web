@@ -13,9 +13,9 @@
 - [x] Build **Team & Users** management (`TeamManagement.tsx`, `/api/users`) synced with Supabase Auth Admin API + `user_profiles`
 - [x] Add custom SVG `BrandLogo` / favicon (`icon.svg`), `manifest.webmanifest`, `robots.txt`, `/api/health`, and RBAC-aware `not-found.tsx`, `error.tsx`, `global-error.tsx`, `loading.tsx`
 - [x] Verify `npm run build` (25 routes) and live UI/API flows in Chrome on `http://localhost:3001`
+- [x] Add **Cloudflare Turnstile** bot protection (`TurnstileWidget.tsx`, `src/lib/turnstile.ts`) on `/login`, `/forgot-password`, and `/api/booking`
 
 ## Next / Pending
-- [ ] Add **Cloudflare Turnstile** bot protection on `/login`, `/forgot-password`, and `BookingForm`
 - [ ] Create real Admin user in Supabase Auth and set `ADMIN_EMAILS` in production `.env`
 - [ ] Wire live `N8N_PITCH_WEBHOOK_URL` and `N8N_BOOKING_WEBHOOK_URL` workflows
 - [ ] Deploy `lead-forge-web` to Cloudflare Pages / Vercel

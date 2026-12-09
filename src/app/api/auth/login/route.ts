@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedAdminEmail, isHttpsRequest, setAuthCookies, verifySupabaseJwt } from "@/lib/jwt";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -13,9 +14,13 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as { email?: string; password?: string };
+    const body = (await req.json()) as { email?: string; password?: string; turnstileToken?: string };
     const email = (body.email || "").trim().toLowerCase();
     const password = body.password || "";
+
+    if (!(await verifyTurnstileToken(body.turnstileToken, ip))) {
+      return NextResponse.json({ ok: false, error: "Bot verification failed. Please retry." }, { status: 400 });
+    }
 
     if (!email || !password) {
       return NextResponse.json({ ok: false, error: "Email and password are required." }, { status: 400 });

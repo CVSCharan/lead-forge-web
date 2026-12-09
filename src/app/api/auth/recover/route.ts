@@ -1,9 +1,24 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`recover:${ip}`, 5, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
-    const body = (await req.json()) as { email?: string };
+    const body = (await req.json()) as { email?: string; turnstileToken?: string };
     const email = (body.email || "").trim().toLowerCase();
+
+    if (!(await verifyTurnstileToken(body.turnstileToken, ip))) {
+      return NextResponse.json({ ok: false, error: "Bot verification failed. Please retry." }, { status: 400 });
+    }
     if (!email) {
       return NextResponse.json({ ok: false, error: "Email is required." }, { status: 400 });
     }
