@@ -3,23 +3,35 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowUpRight,
   AtSign,
+  Calendar,
+  CheckSquare,
   Code2,
   Database,
+  Download,
+  ExternalLink,
+  FileJson,
   Flame,
   Gauge,
   Hash,
+  History,
   KeyRound,
   Loader2,
   Lock,
+  Mail,
   MapPin,
+  MessageCircle,
   Moon,
   Play,
   Plus,
+  RotateCcw,
+  Save,
   Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Square,
   Sun,
   Terminal,
   User,
@@ -43,8 +55,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import type { BrandKit } from "@/lib/brandkits";
 import type { EnvStatus } from "@/lib/env";
+import type { LeadStatus, ScrapeRun, StoredLead } from "@/lib/storage";
 
 export interface NicheProfile {
   version: string;
@@ -93,12 +107,13 @@ export interface NicheProfile {
 
 interface ScraperConsoleProps {
   initialProfiles: NicheProfile[];
-  initialLeads: Record<string, string>[];
+  initialLeads: StoredLead[];
+  initialRuns: ScrapeRun[];
   sampleKits?: BrandKit[];
   envStatus: EnvStatus;
 }
 
-type NavSection = "scraper" | "leads" | "profile" | "settings";
+type NavSection = "scraper" | "leads" | "history" | "profile" | "settings";
 
 function slugify(text: string): string {
   return (
@@ -109,7 +124,37 @@ function slugify(text: string): string {
   );
 }
 
-export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: ScraperConsoleProps) {
+function formatStatusLabel(status: LeadStatus): string {
+  switch (status) {
+    case "not_converted":
+      return "Not Converted";
+    case "contacted":
+      return "Contacted";
+    case "replied":
+      return "Replied";
+    case "converted":
+      return "Converted";
+    case "archived":
+      return "Archived";
+  }
+}
+
+function downloadBlob(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function ScraperConsole({
+  initialProfiles,
+  initialLeads,
+  initialRuns,
+  envStatus,
+}: ScraperConsoleProps) {
   const defaultProfile =
     initialProfiles.find((p) => p.niche_id === "music-bands-hyderabad") ?? initialProfiles[0];
 
@@ -146,21 +191,43 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
     }
   );
 
+  // Scraper state
   const [keywordInput, setKeywordInput] = useState("");
   const [hashtagInput, setHashtagInput] = useState("");
   const [youtubeApiKey, setYoutubeApiKey] = useState("");
   const [serpApiKey, setSerpApiKey] = useState("");
   const [apifyToken, setApifyToken] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
-  const [leads, setLeads] = useState<Record<string, string>[]>(initialLeads);
-  const [searchFilter, setSearchFilter] = useState("");
-  const [minScoreFilter, setMinScoreFilter] = useState("");
-  const [selectedLead, setSelectedLead] = useState<Record<string, string> | null>(null);
-  const [leadStatusMap, setLeadStatusMap] = useState<Record<string, string>>({});
-  const [leadNotesMap, setLeadNotesMap] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
   const [logs, setLogs] = useState("");
   const [runError, setRunError] = useState("");
+  const [lastRunId, setLastRunId] = useState<string | null>(null);
+
+  // Leads & History state
+  const [leads, setLeads] = useState<StoredLead[]>(initialLeads);
+  const [runs, setRuns] = useState<ScrapeRun[]>(initialRuns);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Standard Filters (including From -> To date range)
+  const [searchFilter, setSearchFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [runFilter, setRunFilter] = useState<string>("all");
+  const [contactFilter, setContactFilter] = useState<string>("all");
+  const [websiteGapOnly, setWebsiteGapOnly] = useState(false);
+  const [minScoreFilter, setMinScoreFilter] = useState("");
+  const [maxScoreFilter, setMaxScoreFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  // Lead Details Dialog state
+  const [activeLead, setActiveLead] = useState<StoredLead | null>(null);
+  const [editStatus, setEditStatus] = useState<LeadStatus>("not_converted");
+  const [editFollowUp, setEditFollowUp] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editDomain, setEditDomain] = useState("");
+  const [editVenues, setEditVenues] = useState("");
+  const [editTestimonials, setEditTestimonials] = useState("");
+  const [savingLead, setSavingLead] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -234,6 +301,7 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
     }
     setRunning(true);
     setRunError("");
+    setLastRunId(null);
     setLogs(dryRun ? "Running quota dry-run..." : "Executing YouTube discovery engine...");
 
     try {
@@ -244,9 +312,11 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        runId?: string;
         stdout?: string;
         stderr?: string;
-        leads?: Record<string, string>[];
+        leads?: StoredLead[];
+        runs?: ScrapeRun[];
         error?: string;
       };
 
@@ -258,8 +328,10 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
         return;
       }
 
+      if (data.runs) setRuns(data.runs);
       if (!dryRun && data.leads) {
         setLeads(data.leads);
+        if (data.runId) setLastRunId(data.runId);
       }
     } catch (err) {
       setRunError(err instanceof Error ? err.message : "Network error.");
@@ -268,36 +340,194 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
     }
   }
 
-  const filteredLeads = useMemo(() => {
-    const minScore = Number(minScoreFilter || 0);
-    return leads.filter((l) => {
-      const score = Number(l.qualification_score || 0);
-      if (score < minScore) return false;
-      if (!searchFilter.trim()) return true;
-      const q = searchFilter.toLowerCase();
-      return (
-        (l.band_name || "").toLowerCase().includes(q) ||
-        (l.ig_handle || "").toLowerCase().includes(q) ||
-        (l.email || "").toLowerCase().includes(q)
-      );
+  function openLeadDetails(lead: StoredLead) {
+    setActiveLead(lead);
+    setEditStatus(lead.status);
+    setEditFollowUp(lead.follow_up_date || "");
+    setEditNotes(lead.notes || "");
+    setEditDomain(lead.client_details?.custom_domain || "");
+    setEditVenues(lead.client_details?.past_venues || "");
+    setEditTestimonials(lead.client_details?.testimonials || "");
+  }
+
+  async function saveLeadDetails() {
+    if (!activeLead) return;
+    setSavingLead(true);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: activeLead.id,
+          status: editStatus,
+          follow_up_date: editFollowUp,
+          notes: editNotes,
+          client_details: {
+            custom_domain: editDomain,
+            past_venues: editVenues,
+            testimonials: editTestimonials,
+          },
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; lead?: StoredLead };
+      if (res.ok && data.ok && data.lead) {
+        setLeads((prev) => prev.map((l) => (l.id === data.lead!.id ? data.lead! : l)));
+        setActiveLead(data.lead);
+      }
+    } finally {
+      setSavingLead(false);
+    }
+  }
+
+  async function bulkUpdateStatus(status: LeadStatus) {
+    if (selectedIds.length === 0) return;
+    const res = await fetch("/api/leads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: selectedIds, status }),
     });
-  }, [leads, minScoreFilter, searchFilter]);
+    const data = (await res.json()) as { ok?: boolean; updated?: StoredLead[] };
+    if (res.ok && data.ok && data.updated) {
+      const map = new Map(data.updated.map((u) => [u.id, u]));
+      setLeads((prev) => prev.map((l) => map.get(l.id) ?? l));
+      setSelectedIds([]);
+    }
+  }
+
+  function resetFilters() {
+    setSearchFilter("");
+    setStatusFilter("all");
+    setRunFilter("all");
+    setContactFilter("all");
+    setWebsiteGapOnly(false);
+    setMinScoreFilter("");
+    setMaxScoreFilter("");
+    setDateFrom("");
+    setDateTo("");
+  }
+
+  const filteredLeads = useMemo(() => {
+    const minS = minScoreFilter ? Number(minScoreFilter) : 0;
+    const maxS = maxScoreFilter ? Number(maxScoreFilter) : 100;
+
+    return leads.filter((l) => {
+      if (l.qualification_score < minS || l.qualification_score > maxS) return false;
+      if (statusFilter !== "all" && l.status !== statusFilter) return false;
+      if (runFilter !== "all" && l.run_id !== runFilter) return false;
+      if (websiteGapOnly && !l.has_link_in_bio) return false;
+
+      if (contactFilter === "any" && !(l.email || l.whatsapp || l.ig_handle)) return false;
+      if (contactFilter === "email" && !l.email) return false;
+      if (contactFilter === "whatsapp" && !l.whatsapp) return false;
+      if (contactFilter === "instagram" && !l.ig_handle) return false;
+
+      if (dateFrom) {
+        const d = l.created_at.slice(0, 10);
+        if (d < dateFrom) return false;
+      }
+      if (dateTo) {
+        const d = l.created_at.slice(0, 10);
+        if (d > dateTo) return false;
+      }
+
+      if (searchFilter.trim()) {
+        const q = searchFilter.toLowerCase();
+        const hit =
+          l.band_name.toLowerCase().includes(q) ||
+          l.ig_handle.toLowerCase().includes(q) ||
+          l.email.toLowerCase().includes(q) ||
+          l.whatsapp.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [
+    leads,
+    minScoreFilter,
+    maxScoreFilter,
+    statusFilter,
+    runFilter,
+    websiteGapOnly,
+    contactFilter,
+    dateFrom,
+    dateTo,
+    searchFilter,
+  ]);
+
+  function exportCsv() {
+    const headers = [
+      "band_name",
+      "status",
+      "qualification_score",
+      "ig_handle",
+      "email",
+      "whatsapp",
+      "yt_subs",
+      "has_link_in_bio",
+      "city",
+      "niche_id",
+      "follow_up_date",
+      "notes",
+      "custom_domain",
+      "created_at",
+    ];
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = filteredLeads.map((l) =>
+      [
+        l.band_name,
+        l.status,
+        l.qualification_score,
+        l.ig_handle,
+        l.email,
+        l.whatsapp,
+        l.yt_subs,
+        l.has_link_in_bio,
+        l.city,
+        l.niche_id,
+        l.follow_up_date,
+        l.notes,
+        l.client_details?.custom_domain ?? "",
+        l.created_at,
+      ]
+        .map(esc)
+        .join(",")
+    );
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    downloadBlob(`lead-forge-export-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8;");
+  }
+
+  function exportJson() {
+    downloadBlob(
+      `lead-forge-export-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify(filteredLeads, null, 2),
+      "application/json"
+    );
+  }
 
   const reachableCount = useMemo(
     () => leads.filter((l) => l.email || l.whatsapp || l.ig_handle).length,
     [leads]
   );
 
+  const convertedCount = useMemo(() => leads.filter((l) => l.status === "converted").length, [leads]);
+
   const navItems: { id: NavSection; label: string; icon: typeof SlidersHorizontal; badge?: string }[] = [
     { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
     { id: "leads", label: "Leads", icon: Database, badge: String(leads.length) },
+    { id: "history", label: "History", icon: History, badge: String(runs.length) },
     { id: "profile", label: "Profile", icon: User },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
+  const allFilteredSelected =
+    filteredLeads.length > 0 && filteredLeads.every((l) => selectedIds.includes(l.id));
+
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      {/* Fixed 4-Item Left Sidebar */}
+      {/* Fixed Left Sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-border bg-card/70 p-4 md:flex overflow-y-auto">
         <div className="space-y-6">
           <div className="flex items-center gap-2.5 px-2">
@@ -365,17 +595,18 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Pinned Header */}
         <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 py-3 backdrop-blur-xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
               {nav === "scraper"
                 ? "New Discovery Scrape"
                 : nav === "leads"
-                  ? "Leads & Conversion"
-                  : nav === "profile"
-                    ? "Account & Workspace"
-                    : "Settings & API Keys"}
+                  ? "Leads CRM & Export"
+                  : nav === "history"
+                    ? "Scrape Run History"
+                    : nav === "profile"
+                      ? "Account & Workspace"
+                      : "Settings & API Keys"}
             </h1>
             <Badge variant="amber" className="hidden sm:inline-flex">
               {profile.display_name} · {profile.location.city}
@@ -436,14 +667,11 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
           </div>
         </header>
 
-        {/* Scrollable Inner Canvas */}
         <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-6 space-y-6">
-          {/* 1. SINGLE-PAGE RUN BUILDER (No Nested Tabs) */}
+          {/* 1. SCRAPER */}
           {nav === "scraper" && (
             <div className="grid gap-6 lg:grid-cols-12 items-start">
-              {/* LEFT COLUMN: Target + Collapsible Platform Sources */}
               <div className="grid gap-5 lg:col-span-7">
-                {/* Target & Location */}
                 <Card>
                   <CardHeader className="flex-row flex-wrap items-start justify-between gap-4">
                     <div>
@@ -501,13 +729,12 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                   </CardContent>
                 </Card>
 
-                {/* Progressive Disclosure Platform Cards */}
                 <div className="grid gap-3">
                   <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
                     Data Sources (Enable to configure)
                   </div>
 
-                  {/* YouTube Card */}
+                  {/* YouTube */}
                   <Card className="p-4 gap-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -561,67 +788,12 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                               Add
                             </Button>
                           </div>
-                          <div className="grid gap-3 sm:grid-cols-2 pt-1">
-                            <div className="grid gap-1.5">
-                              <Label>Max Searches (100u each)</Label>
-                              <Input
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={profile.caps.max_youtube_searches}
-                                onChange={(e) =>
-                                  setProfile({
-                                    ...profile,
-                                    caps: { ...profile.caps, max_youtube_searches: Number(e.target.value) },
-                                  })
-                                }
-                              />
-                            </div>
-                            <div className="grid gap-1.5">
-                              <Label>Subscriber Range</Label>
-                              <div className="flex items-center gap-2">
-                                <Input
-                                  type="number"
-                                  value={profile.qualification_rubric.reach_band.min}
-                                  onChange={(e) =>
-                                    setProfile({
-                                      ...profile,
-                                      qualification_rubric: {
-                                        ...profile.qualification_rubric,
-                                        reach_band: {
-                                          ...profile.qualification_rubric.reach_band,
-                                          min: Number(e.target.value),
-                                        },
-                                      },
-                                    })
-                                  }
-                                />
-                                <span className="text-xs text-muted-foreground">–</span>
-                                <Input
-                                  type="number"
-                                  value={profile.qualification_rubric.reach_band.max}
-                                  onChange={(e) =>
-                                    setProfile({
-                                      ...profile,
-                                      qualification_rubric: {
-                                        ...profile.qualification_rubric,
-                                        reach_band: {
-                                          ...profile.qualification_rubric.reach_band,
-                                          max: Number(e.target.value),
-                                        },
-                                      },
-                                    })
-                                  }
-                                />
-                              </div>
-                            </div>
-                          </div>
                         </div>
                       </>
                     )}
                   </Card>
 
-                  {/* Google Search Card */}
+                  {/* Google Search */}
                   <Card className="p-4 gap-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -649,7 +821,7 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                     )}
                   </Card>
 
-                  {/* Instagram Hashtags Card */}
+                  {/* Instagram */}
                   <Card className="p-4 gap-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -711,7 +883,7 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                     )}
                   </Card>
 
-                  {/* Google Maps Card */}
+                  {/* Google Maps */}
                   <Card className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -736,7 +908,7 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                 </div>
               </div>
 
-              {/* RIGHT COLUMN: Pinned Run Summary, Scoring & Execution */}
+              {/* Right Column */}
               <div className="grid gap-5 lg:col-span-5 lg:sticky lg:top-6">
                 <Card>
                   <CardHeader className="flex-row items-center justify-between">
@@ -782,7 +954,6 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                         </div>
                       ))}
                     </div>
-
                     <div className="grid grid-cols-2 gap-3">
                       <div className="grid gap-1.5">
                         <Label>Min Score (0–100)</Label>
@@ -821,9 +992,7 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Run Discovery</CardTitle>
-                    <CardDescription>
-                      Test quota usage for free, or run a live scrape into <code>leads.csv</code>.
-                    </CardDescription>
+                    <CardDescription>Saves results &amp; run history automatically.</CardDescription>
                   </CardHeader>
                   <Separator />
                   <CardContent className="grid gap-4">
@@ -856,6 +1025,23 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                       </Button>
                     </div>
 
+                    {lastRunId && (
+                      <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+                        <span className="font-medium text-emerald-400">Scrape saved to Leads &amp; History!</span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setRunFilter(lastRunId);
+                            setNav("leads");
+                          }}
+                        >
+                          View Leads
+                          <ArrowUpRight className="size-3.5" />
+                        </Button>
+                      </div>
+                    )}
+
                     {runError && (
                       <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 font-mono text-xs text-destructive whitespace-pre-wrap">
                         {runError}
@@ -873,42 +1059,169 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
             </div>
           )}
 
-          {/* 2. LEADS & CONVERSION */}
+          {/* 2. LEADS CRM (STANDARD FILTERS + FROM/TO DATE + BULK + EXPORT) */}
           {nav === "leads" && (
             <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Card className="p-4 gap-1">
+                  <div className="text-xs text-muted-foreground">Total Leads</div>
+                  <div className="font-mono text-2xl font-bold">{leads.length}</div>
+                </Card>
+                <Card className="p-4 gap-1">
+                  <div className="text-xs text-muted-foreground">Reachable Contacts</div>
+                  <div className="font-mono text-2xl font-bold">{reachableCount}</div>
+                </Card>
+                <Card className="p-4 gap-1">
+                  <div className="text-xs text-muted-foreground">Converted Clients</div>
+                  <div className="font-mono text-2xl font-bold text-emerald-400">{convertedCount}</div>
+                </Card>
+              </div>
+
               <Card>
                 <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
                   <div>
                     <CardTitle className="text-base">
-                      Leads ({filteredLeads.length} · {reachableCount} reachable)
+                      Filtered Leads ({filteredLeads.length})
                     </CardTitle>
                     <CardDescription>
-                      Click any lead to open its Details &amp; Conversion view (Not Converted vs. Converted).
+                      Filter by date range, status, contact type, score, or run — then export to CSV or JSON.
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Input
-                      className="w-56"
-                      placeholder="Filter name, @ig, email..."
-                      value={searchFilter}
-                      onChange={(e) => setSearchFilter(e.target.value)}
-                    />
-                    <Input
-                      type="number"
-                      className="w-28"
-                      placeholder="Min score"
-                      value={minScoreFilter}
-                      onChange={(e) => setMinScoreFilter(e.target.value)}
-                    />
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      <RotateCcw className="size-3.5" />
+                      Reset Filters
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0} onClick={exportCsv}>
+                      <Download className="size-3.5" />
+                      Export CSV
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0} onClick={exportJson}>
+                      <FileJson className="size-3.5" />
+                      Export JSON
+                    </Button>
                   </div>
                 </CardHeader>
-                <CardContent>
+                <Separator />
+                <CardContent className="grid gap-4">
+                  {/* Standard Filter Bar */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-1">
+                      <Label>Search</Label>
+                      <Input
+                        placeholder="Name, @ig, email, WhatsApp..."
+                        value={searchFilter}
+                        onChange={(e) => setSearchFilter(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>Status</Label>
+                      <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Statuses</SelectItem>
+                          <SelectItem value="not_converted">Not Converted</SelectItem>
+                          <SelectItem value="contacted">Contacted</SelectItem>
+                          <SelectItem value="replied">Replied</SelectItem>
+                          <SelectItem value="converted">Converted</SelectItem>
+                          <SelectItem value="archived">Archived</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>From Date</Label>
+                      <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>To Date</Label>
+                      <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>Contact Reachability</Label>
+                      <Select value={contactFilter} onValueChange={setContactFilter}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Leads</SelectItem>
+                          <SelectItem value="any">Any Contact Info</SelectItem>
+                          <SelectItem value="email">Has Email</SelectItem>
+                          <SelectItem value="whatsapp">Has WhatsApp</SelectItem>
+                          <SelectItem value="instagram">Has Instagram</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>Scrape Run</Label>
+                      <Select value={runFilter} onValueChange={setRunFilter}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Runs</SelectItem>
+                          {runs
+                            .filter((r) => r.mode === "live")
+                            .map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                {r.created_at.slice(0, 10)} · {r.display_name} ({r.leads_found})
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-1">
+                      <Label>Score Range (Min – Max)</Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          placeholder="0"
+                          value={minScoreFilter}
+                          onChange={(e) => setMinScoreFilter(e.target.value)}
+                        />
+                        <span className="text-xs text-muted-foreground">–</span>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          placeholder="100"
+                          value={maxScoreFilter}
+                          onChange={(e) => setMaxScoreFilter(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-end justify-between rounded-xl border border-border px-3 py-2">
+                      <Label className="text-xs">No Custom Site Only</Label>
+                      <Switch checked={websiteGapOnly} onCheckedChange={setWebsiteGapOnly} />
+                    </div>
+                  </div>
+
+                  {/* Bulk Action Bar */}
+                  {selectedIds.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-xs">
+                      <span className="font-semibold">{selectedIds.length} selected</span>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => bulkUpdateStatus("contacted")}>
+                          Mark Contacted
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => bulkUpdateStatus("converted")}>
+                          Mark Converted
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus("archived")}>
+                          Archive
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
                   {filteredLeads.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground space-y-3">
-                      <p className="font-semibold text-foreground">No leads scraped yet</p>
+                      <p className="font-semibold text-foreground">No matching leads</p>
                       <p className="mx-auto max-w-md">
-                        Run your first discovery search to populate reachable businesses, contacts, and qualification
-                        scores here.
+                        Adjust your filters or run a live discovery search to populate leads here.
                       </p>
                       <Button type="button" size="sm" onClick={() => setNav("scraper")}>
                         Go to Scraper
@@ -918,43 +1231,79 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                     <Table>
                       <TableHeader>
                         <TableRow>
+                          <TableHead className="w-10">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-6"
+                              onClick={() =>
+                                setSelectedIds(allFilteredSelected ? [] : filteredLeads.map((l) => l.id))
+                              }
+                            >
+                              {allFilteredSelected ? (
+                                <CheckSquare className="size-4 text-primary" />
+                              ) : (
+                                <Square className="size-4" />
+                              )}
+                            </Button>
+                          </TableHead>
                           <TableHead>Score</TableHead>
                           <TableHead>Name</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead>Instagram</TableHead>
-                          <TableHead>Email / WhatsApp</TableHead>
-                          <TableHead>YT Subs</TableHead>
+                          <TableHead>Contact</TableHead>
+                          <TableHead>Date</TableHead>
                           <TableHead>Details</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {filteredLeads.map((lead, i) => {
-                          const key = lead.youtube_channel_id || lead.band_name || String(i);
-                          const status = leadStatusMap[key] ?? "not_converted";
+                        {filteredLeads.map((lead) => {
+                          const checked = selectedIds.includes(lead.id);
                           return (
-                            <TableRow key={key}>
+                            <TableRow key={lead.id}>
+                              <TableCell>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-6"
+                                  onClick={() =>
+                                    setSelectedIds((prev) =>
+                                      checked ? prev.filter((x) => x !== lead.id) : [...prev, lead.id]
+                                    )
+                                  }
+                                >
+                                  {checked ? (
+                                    <CheckSquare className="size-4 text-primary" />
+                                  ) : (
+                                    <Square className="size-4 text-muted-foreground" />
+                                  )}
+                                </Button>
+                              </TableCell>
                               <TableCell>
                                 <Badge variant="amber" className="font-mono">
                                   {lead.qualification_score}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="font-semibold">{lead.band_name}</TableCell>
                               <TableCell>
-                                <Badge variant={status === "converted" ? "emerald" : "outline"}>
-                                  {status === "converted"
-                                    ? "Converted"
-                                    : status === "contacted"
-                                      ? "Contacted"
-                                      : "Not Converted"}
+                                <div className="font-semibold">{lead.band_name}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {lead.ig_handle ? `@${lead.ig_handle}` : lead.city}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={lead.status === "converted" ? "emerald" : "outline"}>
+                                  {formatStatusLabel(lead.status)}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="text-muted-foreground">
-                                {lead.ig_handle ? `@${lead.ig_handle}` : "—"}
+                              <TableCell className="font-mono text-xs">
+                                {lead.email || lead.whatsapp || "—"}
                               </TableCell>
-                              <TableCell className="font-mono text-xs">{lead.email || lead.whatsapp || "—"}</TableCell>
-                              <TableCell className="font-mono">{Number(lead.yt_subs || 0).toLocaleString()}</TableCell>
+                              <TableCell className="font-mono text-xs text-muted-foreground">
+                                {lead.created_at.slice(0, 10)}
+                              </TableCell>
                               <TableCell>
-                                <Button variant="outline" size="sm" onClick={() => setSelectedLead(lead)}>
+                                <Button variant="outline" size="sm" onClick={() => openLeadDetails(lead)}>
                                   Open Details
                                 </Button>
                               </TableCell>
@@ -967,67 +1316,154 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
                 </CardContent>
               </Card>
 
-              <Dialog open={Boolean(selectedLead)} onOpenChange={(open) => !open && setSelectedLead(null)}>
-                <DialogContent className="max-w-xl">
-                  {selectedLead && (
+              {/* Persistent Lead Details & Conversion Modal */}
+              <Dialog open={Boolean(activeLead)} onOpenChange={(open) => !open && setActiveLead(null)}>
+                <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                  {activeLead && (
                     <>
                       <DialogHeader>
-                        <DialogTitle>{selectedLead.band_name}</DialogTitle>
+                        <DialogTitle className="flex items-center gap-2">
+                          <span>{activeLead.band_name}</span>
+                          <Badge variant="amber" className="font-mono">
+                            {activeLead.qualification_score}/100
+                          </Badge>
+                        </DialogTitle>
                         <DialogDescription>
-                          Lead Details &amp; Conversion Status (Score: {selectedLead.qualification_score}/100)
+                          {activeLead.city} · Discovered {activeLead.created_at.slice(0, 10)}
                         </DialogDescription>
                       </DialogHeader>
-                      <div className="grid gap-4 text-sm">
-                        <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
-                          <div>
-                            <div className="text-xs text-muted-foreground">Instagram</div>
-                            <div className="font-medium">
-                              {selectedLead.ig_handle ? `@${selectedLead.ig_handle}` : "—"}
-                            </div>
+
+                      <div className="grid gap-5 text-sm">
+                        {/* Quick Contact Links */}
+                        <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/40 p-3">
+                          {activeLead.email && (
+                            <Button variant="outline" size="sm" asChild>
+                              <a href={`mailto:${activeLead.email}`}>
+                                <Mail className="size-3.5" />
+                                {activeLead.email}
+                              </a>
+                            </Button>
+                          )}
+                          {activeLead.whatsapp && (
+                            <Button variant="outline" size="sm" asChild>
+                              <a
+                                href={`https://wa.me/${activeLead.whatsapp.replace(/\D/g, "")}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <MessageCircle className="size-3.5" />
+                                WhatsApp
+                              </a>
+                            </Button>
+                          )}
+                          {activeLead.ig_handle && (
+                            <Button variant="outline" size="sm" asChild>
+                              <a
+                                href={`https://instagram.com/${activeLead.ig_handle}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ExternalLink className="size-3.5" />@{activeLead.ig_handle}
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+
+                        {/* Status & Follow-up */}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid gap-1.5">
+                            <Label>Conversion Status</Label>
+                            <Select value={editStatus} onValueChange={(v) => setEditStatus(v as LeadStatus)}>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="not_converted">Not Converted</SelectItem>
+                                <SelectItem value="contacted">Contacted</SelectItem>
+                                <SelectItem value="replied">Replied</SelectItem>
+                                <SelectItem value="converted">Converted (Client)</SelectItem>
+                                <SelectItem value="archived">Archived</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </div>
-                          <div>
-                            <div className="text-xs text-muted-foreground">Email / WhatsApp</div>
-                            <div className="font-mono text-xs">{selectedLead.email || selectedLead.whatsapp || "—"}</div>
+                          <div className="grid gap-1.5">
+                            <Label>
+                              <Calendar className="size-3.5 text-primary" />
+                              Follow-up Date
+                            </Label>
+                            <Input
+                              type="date"
+                              value={editFollowUp}
+                              onChange={(e) => setEditFollowUp(e.target.value)}
+                            />
                           </div>
                         </div>
 
-                        <div className="grid gap-2">
-                          <Label>Conversion Status</Label>
-                          <Select
-                            value={
-                              leadStatusMap[selectedLead.youtube_channel_id || selectedLead.band_name] ??
-                              "not_converted"
-                            }
-                            onValueChange={(val) =>
-                              setLeadStatusMap({
-                                ...leadStatusMap,
-                                [selectedLead.youtube_channel_id || selectedLead.band_name]: val,
-                              })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="not_converted">Not Converted (Outreach Pending)</SelectItem>
-                              <SelectItem value="contacted">Contacted / Follow-up</SelectItem>
-                              <SelectItem value="converted">Converted (Active Client)</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div className="grid gap-2">
-                          <Label>Outreach / Client Notes (Testimonials, Venues, Requirements)</Label>
-                          <Input
-                            placeholder="Add notes, consultation feedback, or client requirements..."
-                            value={leadNotesMap[selectedLead.youtube_channel_id || selectedLead.band_name] ?? ""}
-                            onChange={(e) =>
-                              setLeadNotesMap({
-                                ...leadNotesMap,
-                                [selectedLead.youtube_channel_id || selectedLead.band_name]: e.target.value,
-                              })
-                            }
+                        <div className="grid gap-1.5">
+                          <Label>Outreach &amp; Consultation Notes</Label>
+                          <Textarea
+                            rows={2}
+                            placeholder="Add outreach notes, call summary, or pricing discussion..."
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
                           />
+                        </div>
+
+                        {/* Client Deliverables (Rich Details) */}
+                        <div className="grid gap-3 rounded-xl border border-border p-4">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Client Details &amp; Deliverables (For Converted Clients)
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label>Custom Domain</Label>
+                            <Input
+                              placeholder="e.g. deccanecho.in"
+                              value={editDomain}
+                              onChange={(e) => setEditDomain(e.target.value)}
+                            />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label>Past Venues / Credits</Label>
+                            <Input
+                              placeholder="e.g. Hard Rock Cafe, Moonshine Project"
+                              value={editVenues}
+                              onChange={(e) => setEditVenues(e.target.value)}
+                            />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label>Testimonials</Label>
+                            <Textarea
+                              rows={2}
+                              placeholder="Paste client testimonials or reviews..."
+                              value={editTestimonials}
+                              onChange={(e) => setEditTestimonials(e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <Button type="button" disabled={savingLead} onClick={saveLeadDetails}>
+                          {savingLead ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                          Save Changes
+                        </Button>
+
+                        {/* Activity Timeline */}
+                        <div className="grid gap-2">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Activity History
+                          </div>
+                          <div className="grid gap-2 max-h-40 overflow-y-auto">
+                            {activeLead.activity_log.map((act) => (
+                              <div
+                                key={act.id}
+                                className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
+                              >
+                                <span>{act.summary}</span>
+                                <span className="font-mono text-[10px] text-muted-foreground">
+                                  {act.created_at.slice(0, 16).replace("T", " ")}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     </>
@@ -1037,7 +1473,94 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
             </>
           )}
 
-          {/* 3. PROFILE */}
+          {/* 3. RUN HISTORY */}
+          {nav === "history" && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Scrape Run History ({runs.length})</CardTitle>
+                <CardDescription>
+                  Every dry-run and live scrape executed, with quota spent and direct lead filtering.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {runs.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground space-y-3">
+                    <p className="font-semibold text-foreground">No scrape runs recorded yet</p>
+                    <Button type="button" size="sm" onClick={() => setNav("scraper")}>
+                      Run Your First Scrape
+                    </Button>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Niche &amp; City</TableHead>
+                        <TableHead>Mode</TableHead>
+                        <TableHead>Leads</TableHead>
+                        <TableHead>Quota</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {runs.map((run) => (
+                        <TableRow key={run.id}>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {run.created_at.slice(0, 16).replace("T", " ")}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-semibold">{run.display_name}</div>
+                            <div className="text-xs text-muted-foreground">{run.city}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={run.mode === "live" ? "emerald" : "outline"}>
+                              {run.mode === "live" ? "Live" : "Dry-Run"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono">{run.leads_found}</TableCell>
+                          <TableCell className="font-mono">{run.quota_used}u</TableCell>
+                          <TableCell>
+                            <div className="flex gap-2">
+                              {run.mode === "live" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setRunFilter(run.id);
+                                    setNav("leads");
+                                  }}
+                                >
+                                  View Leads
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setProfile({
+                                    ...profile,
+                                    niche_id: run.niche_id,
+                                    display_name: run.display_name,
+                                    location: { ...profile.location, city: run.city },
+                                    keywords: run.keywords.length ? run.keywords : profile.keywords,
+                                  });
+                                  setNav("scraper");
+                                }}
+                              >
+                                Load Config
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* 4. PROFILE */}
           {nav === "profile" && (
             <div className="grid gap-6 md:grid-cols-2">
               <Card>
@@ -1104,14 +1627,14 @@ export function ScraperConsole({ initialProfiles, initialLeads, envStatus }: Scr
             </div>
           )}
 
-          {/* 4. SETTINGS */}
+          {/* 5. SETTINGS */}
           {nav === "settings" && (
             <div className="grid gap-6 md:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">API Keys (Session / Env)</CardTitle>
+                  <CardTitle className="text-base">API Keys (Session / .env)</CardTitle>
                   <CardDescription>
-                    Configure free-tier keys for YouTube, SerpApi, Apify, and Gemini. Stored in session memory only.
+                    Loaded automatically from <code>.env</code> when present. Never stored in plaintext DB.
                   </CardDescription>
                 </CardHeader>
                 <Separator />

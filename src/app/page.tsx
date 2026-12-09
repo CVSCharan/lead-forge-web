@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { parseCsv } from "@/lib/csv";
-import { getEnvStatus } from "@/lib/env";
 import { type NicheProfile, ScraperConsole } from "@/components/ScraperConsole";
 import { listAllBrandKits } from "@/lib/brandkits";
+import { getEnvStatus } from "@/lib/env";
+import { getAllLeads, getAllRuns } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -22,20 +22,11 @@ async function loadInitialProfiles(): Promise<NicheProfile[]> {
   }
 }
 
-async function loadInitialLeads(): Promise<Record<string, string>[]> {
-  try {
-    const csvPath = path.resolve(process.cwd(), "..", "lead-forge-engine", "leads.csv");
-    const raw = await fs.readFile(csvPath, "utf-8");
-    return parseCsv(raw);
-  } catch {
-    return [];
-  }
-}
-
 export default async function HomePage() {
-  const [profiles, leads, sampleKits, envStatus] = await Promise.all([
+  const [profiles, leads, runs, sampleKits, envStatus] = await Promise.all([
     loadInitialProfiles(),
-    loadInitialLeads(),
+    getAllLeads(),
+    getAllRuns(),
     listAllBrandKits(),
     getEnvStatus(),
   ]);
@@ -44,6 +35,7 @@ export default async function HomePage() {
     <ScraperConsole
       initialProfiles={profiles}
       initialLeads={leads}
+      initialRuns={runs}
       sampleKits={sampleKits}
       envStatus={envStatus}
     />

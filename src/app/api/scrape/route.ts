@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +8,7 @@ import { NextResponse } from "next/server";
 import { parseCsv } from "@/lib/csv";
 import { loadEngineDotEnv } from "@/lib/env";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getAllRuns, saveScrapeRun, type StoredLead, upsertScrapedLeads } from "@/lib/storage";
 
 const execFileAsync = promisify(execFile);
 
@@ -21,9 +23,18 @@ export async function POST(req: Request) {
   }
 
   let tmpProfilePath: string | null = null;
+  const runId = crypto.randomUUID();
+  const now = new Date().toISOString();
+
   try {
     const body = (await req.json()) as {
-      profile?: Record<string, unknown>;
+      profile?: {
+        niche_id?: string;
+        display_name?: string;
+        location?: { city?: string };
+        platforms?: Record<string, boolean>;
+        keywords?: string[];
+      };
       dryRun?: boolean;
       youtubeApiKey?: string;
     };
@@ -65,22 +76,50 @@ export async function POST(req: Request) {
       timeout: 120000,
     });
 
-    let leads: Record<string, string>[] = [];
+    const quotaMatch = (stderr + "\n" + stdout).match(/total=(\d+)\//);
+    const quotaUsed = quotaMatch ? Number(quotaMatch[1]) : 0;
+
+    let leads: StoredLead[] = [];
+    let csvRows: Record<string, string>[] = [];
     if (!body.dryRun) {
       try {
         const csvRaw = await fs.readFile(outCsvPath, "utf-8");
-        leads = parseCsv(csvRaw);
+        csvRows = parseCsv(csvRaw);
+        leads = await upsertScrapedLeads(csvRows, {
+          run_id: runId,
+          niche_id: body.profile.niche_id || "custom",
+          city: body.profile.location?.city || "",
+        });
       } catch {
         leads = [];
       }
     }
 
+    await saveScrapeRun({
+      id: runId,
+      niche_id: body.profile.niche_id || "custom",
+      display_name: body.profile.display_name || "Custom Niche",
+      city: body.profile.location?.city || "",
+      mode: body.dryRun ? "dry_run" : "live",
+      platforms: body.profile.platforms ?? {},
+      keywords: body.profile.keywords ?? [],
+      leads_found: csvRows.length,
+      reachable_count: csvRows.filter((r) => r.email || r.whatsapp || r.ig_handle).length,
+      quota_used: quotaUsed,
+      status: "completed",
+      created_at: now,
+    });
+
+    const runs = await getAllRuns();
+
     return NextResponse.json({
       ok: true,
+      runId,
       dryRun: Boolean(body.dryRun),
       stdout,
       stderr,
       leads,
+      runs,
     });
   } catch (err: unknown) {
     const e = err as { stdout?: string; stderr?: string; message?: string };
