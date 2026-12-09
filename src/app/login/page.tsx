@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Eye, Flame, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Eye, Flame, Loader2, Lock, LogIn } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,22 +14,48 @@ import { Separator } from "@/components/ui/separator";
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleAdminLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "Sign in failed.");
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setError("Network error while signing in.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function enterRole(role: "admin" | "demo") {
-    await fetch("/api/auth/role", {
+    setError("");
+    const res = await fetch("/api/auth/role", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role }),
     });
+    const data = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) {
+      setError(data.error || "Role switch blocked.");
+      return;
+    }
     router.push("/");
     router.refresh();
-  }
-
-  function handleMagicLink(e: React.FormEvent) {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setSent(true);
   }
 
   return (
@@ -46,7 +72,7 @@ export default function LoginPage() {
           </div>
           <Badge variant="outline">
             <Lock className="size-3" />
-            Admin Auth
+            Admin &amp; Demo Auth
           </Badge>
         </div>
 
@@ -54,37 +80,51 @@ export default function LoginPage() {
           <CardHeader>
             <CardTitle className="text-xl">Sign in to Lead Forge</CardTitle>
             <CardDescription>
-              Protected workspace for the Scraper Console, Leads CRM, and Settings. Public{" "}
-              <code>/preview/[slug]</code> links remain open without login.
+              Admin credentials unlock live scraping, full PII, CRM edits, and CSV/JSON exports.
             </CardDescription>
           </CardHeader>
           <Separator />
           <CardContent className="grid gap-4">
-            {!sent ? (
-              <form onSubmit={handleMagicLink} className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="admin-email">Admin Email (in ADMIN_EMAILS allowlist)</Label>
-                  <Input
-                    id="admin-email"
-                    type="email"
-                    required
-                    placeholder="you@yourdomain.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full">
-                  <Mail className="size-4" />
-                  Send Magic Link (Supabase Auth)
-                </Button>
-              </form>
-            ) : (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-400">
-                Magic link preview triggered for <strong>{email}</strong>. Connect{" "}
-                <code>NEXT_PUBLIC_SUPABASE_URL</code> + <code>ADMIN_EMAILS</code> in Settings to enable live OAuth &amp;
-                cookie enforcement in <code>middleware.ts</code>.
+            <form onSubmit={handleAdminLogin} className="grid gap-4">
+              <div className="grid gap-1.5">
+                <Label htmlFor="admin-email">Admin Email</Label>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  required
+                  placeholder="admin@yourdomain.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </div>
-            )}
+              <div className="grid gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="admin-password">Password</Label>
+                  <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+                    Forgot password?
+                  </Link>
+                </div>
+                <Input
+                  id="admin-password"
+                  type="password"
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {error}
+                </div>
+              )}
+
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
+                Sign In as Admin
+              </Button>
+            </form>
 
             <Separator />
 

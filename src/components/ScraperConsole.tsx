@@ -217,6 +217,7 @@ export function ScraperConsole({
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [runFilter, setRunFilter] = useState<string>("all");
   const [contactFilter, setContactFilter] = useState<string>("all");
+  const [pitchFilter, setPitchFilter] = useState<string>("all");
   const [websiteGapOnly, setWebsiteGapOnly] = useState(false);
   const [minScoreFilter, setMinScoreFilter] = useState("");
   const [maxScoreFilter, setMaxScoreFilter] = useState("");
@@ -403,6 +404,7 @@ export function ScraperConsole({
     setStatusFilter("all");
     setRunFilter("all");
     setContactFilter("all");
+    setPitchFilter("all");
     setWebsiteGapOnly(false);
     setMinScoreFilter("");
     setMaxScoreFilter("");
@@ -418,6 +420,7 @@ export function ScraperConsole({
       if (l.qualification_score < minS || l.qualification_score > maxS) return false;
       if (statusFilter !== "all" && l.status !== statusFilter) return false;
       if (runFilter !== "all" && l.run_id !== runFilter) return false;
+      if (pitchFilter !== "all" && l.pitch_angle !== pitchFilter) return false;
       if (websiteGapOnly && !l.has_link_in_bio) return false;
 
       if (contactFilter === "any" && !(l.email || l.whatsapp || l.ig_handle)) return false;
@@ -451,6 +454,7 @@ export function ScraperConsole({
     maxScoreFilter,
     statusFilter,
     runFilter,
+    pitchFilter,
     websiteGapOnly,
     contactFilter,
     dateFrom,
@@ -1200,8 +1204,22 @@ export function ScraperConsole({
                         />
                       </div>
                     </div>
+                    <div className="grid gap-1">
+                      <Label>Pitch Angle / Website</Label>
+                      <Select value={pitchFilter} onValueChange={setPitchFilter}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Pitch Angles</SelectItem>
+                          <SelectItem value="new_site">New Site Needed</SelectItem>
+                          <SelectItem value="upgrade_site">Upgrade Existing Site</SelectItem>
+                          <SelectItem value="low_priority">Good Site (Low Priority)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="flex items-end justify-between rounded-xl border border-border px-3 py-2">
-                      <Label className="text-xs">No Custom Site Only</Label>
+                      <Label className="text-xs">Bio-Link Only</Label>
                       <Switch checked={websiteGapOnly} onCheckedChange={setWebsiteGapOnly} />
                     </div>
                   </div>
@@ -1235,102 +1253,115 @@ export function ScraperConsole({
                       </Button>
                     </div>
                   ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-10">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-6"
-                              onClick={() =>
-                                setSelectedIds(allFilteredSelected ? [] : filteredLeads.map((l) => l.id))
-                              }
-                            >
-                              {allFilteredSelected ? (
-                                <CheckSquare className="size-4 text-primary" />
-                              ) : (
-                                <Square className="size-4" />
-                              )}
-                            </Button>
-                          </TableHead>
-                          <TableHead>Score</TableHead>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Website / Pitch</TableHead>
-                          <TableHead>Contact</TableHead>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Details</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 gap-2 px-2"
+                          onClick={() =>
+                            setSelectedIds(allFilteredSelected ? [] : filteredLeads.map((l) => l.id))
+                          }
+                        >
+                          {allFilteredSelected ? (
+                            <CheckSquare className="size-3.5 text-primary" />
+                          ) : (
+                            <Square className="size-3.5" />
+                          )}
+                          {allFilteredSelected ? "Deselect All" : "Select All Filtered"}
+                        </Button>
+                        <span>Click any card to open full Lead Details</span>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {filteredLeads.map((lead) => {
                           const checked = selectedIds.includes(lead.id);
                           return (
-                            <TableRow key={lead.id}>
-                              <TableCell>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-6"
-                                  onClick={() =>
-                                    setSelectedIds((prev) =>
-                                      checked ? prev.filter((x) => x !== lead.id) : [...prev, lead.id]
-                                    )
-                                  }
-                                >
-                                  {checked ? (
-                                    <CheckSquare className="size-4 text-primary" />
-                                  ) : (
-                                    <Square className="size-4 text-muted-foreground" />
-                                  )}
-                                </Button>
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant="amber" className="font-mono">
-                                  {lead.qualification_score}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                <div className="font-semibold">{lead.band_name}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {lead.ig_handle ? `@${lead.ig_handle}` : lead.city}
+                            <Card
+                              key={lead.id}
+                              className="group relative justify-between gap-4 p-4 transition-all hover:border-primary/50 hover:shadow-md"
+                            >
+                              <div className="space-y-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="size-6 shrink-0"
+                                      onClick={() =>
+                                        setSelectedIds((prev) =>
+                                          checked ? prev.filter((x) => x !== lead.id) : [...prev, lead.id]
+                                        )
+                                      }
+                                    >
+                                      {checked ? (
+                                        <CheckSquare className="size-4 text-primary" />
+                                      ) : (
+                                        <Square className="size-4 text-muted-foreground" />
+                                      )}
+                                    </Button>
+                                    <Link
+                                      href={`/leads/${lead.id}`}
+                                      className="truncate font-semibold hover:text-primary"
+                                    >
+                                      {lead.band_name}
+                                    </Link>
+                                  </div>
+                                  <Badge variant="amber" className="shrink-0 font-mono">
+                                    {lead.qualification_score}
+                                  </Badge>
                                 </div>
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant={lead.status === "converted" ? "emerald" : "outline"}>
-                                  {formatStatusLabel(lead.status)}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                {lead.pitch_angle === "upgrade_site" ? (
-                                  <Badge variant="amber">Upgrade Site</Badge>
-                                ) : lead.pitch_angle === "new_site" ? (
-                                  <Badge variant="emerald">New Site</Badge>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">
-                                    {lead.has_link_in_bio ? "Bio Only" : "Unchecked"}
-                                  </span>
+
+                                <div className="flex flex-wrap gap-1.5">
+                                  <Badge variant={lead.status === "converted" ? "emerald" : "outline"}>
+                                    {formatStatusLabel(lead.status)}
+                                  </Badge>
+                                  {lead.pitch_angle === "upgrade_site" ? (
+                                    <Badge variant="amber">Upgrade Site</Badge>
+                                  ) : lead.pitch_angle === "new_site" ? (
+                                    <Badge variant="emerald">New Site</Badge>
+                                  ) : null}
+                                  {lead.last_active_days != null && (
+                                    <Badge variant="secondary" className="font-mono text-[10px]">
+                                      {lead.last_active_days}d ago
+                                    </Badge>
+                                  )}
+                                </div>
+
+                                <div className="grid gap-1 text-xs text-muted-foreground">
+                                  <div className="truncate font-mono">
+                                    {lead.email || lead.whatsapp || "No direct email/WA"}
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span>{lead.ig_handle ? `@${lead.ig_handle}` : lead.city || "YouTube"}</span>
+                                    <span className="font-mono">{lead.yt_subs.toLocaleString()} subs</span>
+                                  </div>
+                                </div>
+
+                                {lead.fired_signals && lead.fired_signals.length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {lead.fired_signals.slice(0, 2).map((s) => (
+                                      <Badge key={s} variant="outline" className="text-[10px]">
+                                        {s}
+                                      </Badge>
+                                    ))}
+                                  </div>
                                 )}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                {lead.email || lead.whatsapp || "—"}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs text-muted-foreground">
-                                {lead.created_at.slice(0, 10)}
-                              </TableCell>
-                              <TableCell>
-                                <Button variant="outline" size="sm" onClick={() => openLeadDetails(lead)}>
-                                  Open Details
-                                </Button>
-                              </TableCell>
-                            </TableRow>
+                              </div>
+
+                              <Button variant="outline" size="sm" asChild className="w-full">
+                                <Link href={`/leads/${lead.id}`}>
+                                  Open Lead Details
+                                  <ArrowUpRight className="size-3.5" />
+                                </Link>
+                              </Button>
+                            </Card>
                           );
                         })}
-                      </TableBody>
-                    </Table>
+                      </div>
+                    </div>
                   )}
                 </CardContent>
               </Card>

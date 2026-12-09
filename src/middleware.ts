@@ -1,6 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/preview", "/client", "/api/booking", "/api/claim", "/api/auth", "/_next", "/favicon.ico"];
+const PUBLIC_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/auth",
+  "/preview",
+  "/client",
+  "/api/booking",
+  "/api/claim",
+  "/api/auth",
+  "/_next",
+  "/favicon.ico",
+];
 
 export function middleware(req: NextRequest) {
   const adminEmails = process.env.ADMIN_EMAILS?.trim();

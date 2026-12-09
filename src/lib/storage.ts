@@ -166,6 +166,11 @@ export async function getAllLeads(): Promise<StoredLead[]> {
   return readJson<StoredLead[]>(LEADS_FILE, []);
 }
 
+export async function getLeadById(id: string): Promise<StoredLead | null> {
+  const leads = await getAllLeads();
+  return leads.find((l) => l.id === id) ?? null;
+}
+
 export async function getAllRuns(): Promise<ScrapeRun[]> {
   const sb = await getSupabaseConfig();
   if (sb) {
