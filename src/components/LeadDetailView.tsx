@@ -108,35 +108,9 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
       activeNav="leads"
       role={role}
       headerLeft={
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
-            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex h-8 px-2 text-muted-foreground hover:text-foreground">
-              <Link href="/">
-                <Home className="size-3.5" />
-                Home
-              </Link>
-            </Button>
-            <ChevronRight className="hidden sm:block size-3.5 text-muted-foreground/60" />
-            <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-muted-foreground hover:text-foreground">
-              <Link href="/?tab=leads">
-                <Users className="size-3.5" />
-                Leads
-              </Link>
-            </Button>
-            <ChevronRight className="size-3.5 text-muted-foreground/60 shrink-0" />
-            <h1 className="truncate px-1 text-sm sm:text-base font-bold" style={{ fontFamily: "var(--font-display)" }}>
-              {lead.band_name}
-            </h1>
-          </nav>
-          <Badge variant="amber" className="font-mono shrink-0">
-            {lead.qualification_score}/100
-          </Badge>
-          {lead.pitch_angle && (
-            <Badge variant={lead.pitch_angle === "upgrade_site" ? "amber" : "emerald"} className="hidden md:inline-flex shrink-0">
-              {lead.pitch_angle === "upgrade_site" ? "Pitch: Upgrade Site" : "Pitch: New Site"}
-            </Badge>
-          )}
-        </div>
+        <h1 className="truncate text-sm sm:text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
+          Lead Details
+        </h1>
       }
       headerRight={
         <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
@@ -147,6 +121,37 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
         </Button>
       }
     >
+      {/* In-Page Breadcrumb & Lead Header */}
+      <div className="space-y-3">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <Link href="/" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
+            <Home className="size-3.5" />
+            Home
+          </Link>
+          <ChevronRight className="size-3.5 text-muted-foreground/60" />
+          <Link href="/?tab=leads" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
+            <Users className="size-3.5" />
+            Leads
+          </Link>
+          <ChevronRight className="size-3.5 text-muted-foreground/60" />
+          <span className="font-medium text-foreground truncate">{lead.band_name}</span>
+        </nav>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight" style={{ fontFamily: "var(--font-display)" }}>
+            {lead.band_name}
+          </h2>
+          <Badge variant="amber" className="font-mono">
+            {lead.qualification_score}/100
+          </Badge>
+          {lead.pitch_angle && (
+            <Badge variant={lead.pitch_angle === "upgrade_site" ? "amber" : "emerald"}>
+              {lead.pitch_angle === "upgrade_site" ? "Pitch: Upgrade Site" : "Pitch: New Site"}
+            </Badge>
+          )}
+        </div>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* LEFT COLUMN: Contact, Audit, Bio, Videos, Activity */}
         <div className="grid gap-6 lg:col-span-7">
