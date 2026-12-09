@@ -25,6 +25,8 @@ import {
   MapPin,
   MessageCircle,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Plus,
   RotateCcw,
@@ -166,6 +168,21 @@ export function ScraperConsole({
 
   const [nav, setNav] = useState<NavSection>("scraper");
   const [isDark, setIsDark] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("lf_sidebar_collapsed");
+    if (saved === "true") setSidebarCollapsed(true);
+  }, []);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      window.localStorage.setItem("lf_sidebar_collapsed", String(next));
+      return next;
+    });
+  }
 
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
@@ -565,11 +582,92 @@ export function ScraperConsole({
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      {/* Fixed Left Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-border bg-card/70 p-4 md:flex overflow-y-auto">
-        <div className="space-y-6">
-          <div className="px-2">
-            <BrandLogo size="sm" showSubtitle />
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex w-64 flex-col justify-between border-r border-border bg-card p-4 shadow-2xl">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between px-1">
+                <BrandLogo size="sm" showSubtitle />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close navigation"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+              <nav className="grid gap-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = nav === item.id;
+                  return (
+                    <Button
+                      key={item.id}
+                      type="button"
+                      variant={active ? "secondary" : "ghost"}
+                      className="justify-between font-medium"
+                      onClick={() => {
+                        setNav(item.id);
+                        setMobileNavOpen(false);
+                      }}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className={`size-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                        {item.label}
+                      </span>
+                      {item.badge && (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </Button>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="space-y-2 border-t border-border pt-4">
+              <Button variant="outline" size="sm" className="w-full justify-start" asChild>
+                <Link href="/login">
+                  <Lock className="size-3.5 text-primary" />
+                  Sign In / Switch Role
+                </Link>
+              </Button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Collapsible Sidebar (AI-Chatbot Rail Pattern) */}
+      <aside
+        className={`hidden shrink-0 flex-col justify-between border-r border-border bg-card/60 transition-[width] duration-200 ease-in-out md:flex overflow-y-auto overflow-x-hidden ${
+          sidebarCollapsed ? "w-[68px] p-2.5" : "w-60 p-3.5"
+        }`}
+      >
+        <div className="space-y-5">
+          <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between px-1.5"}`}>
+            <BrandLogo size="sm" showSubtitle={!sidebarCollapsed} iconOnly={sidebarCollapsed} />
+            {!sidebarCollapsed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                onClick={toggleSidebar}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+              >
+                <PanelLeftClose className="size-4" />
+              </Button>
+            )}
           </div>
 
           <nav className="grid gap-1">
@@ -581,17 +679,26 @@ export function ScraperConsole({
                   key={item.id}
                   type="button"
                   variant={active ? "secondary" : "ghost"}
-                  className="justify-between font-medium"
+                  size={sidebarCollapsed ? "icon" : "default"}
+                  className={sidebarCollapsed ? "mx-auto size-10" : "justify-between font-medium"}
                   onClick={() => setNav(item.id)}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  aria-label={item.label}
                 >
-                  <span className="flex items-center gap-2.5">
+                  {sidebarCollapsed ? (
                     <Icon className={`size-4 ${active ? "text-primary" : "text-muted-foreground"}`} />
-                    {item.label}
-                  </span>
-                  {item.badge && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {item.badge}
-                    </Badge>
+                  ) : (
+                    <>
+                      <span className="flex items-center gap-2.5 truncate">
+                        <Icon className={`size-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.badge && (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </>
                   )}
                 </Button>
               );
@@ -599,104 +706,164 @@ export function ScraperConsole({
           </nav>
         </div>
 
-        <div className="space-y-2.5 border-t border-border pt-4">
-          <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
-            <span>Theme</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 gap-1.5 px-2.5"
-              onClick={() => setIsDark(!isDark)}
-              aria-label="Toggle Light/Dark theme"
-            >
-              {isDark ? <Sun className="size-3.5 text-amber-400" /> : <Moon className="size-3.5" />}
-              {isDark ? "Light" : "Dark"}
-            </Button>
-          </div>
-          <Button variant="outline" size="sm" className="w-full justify-start" asChild>
-            <Link href="/login">
-              <Lock className="size-3.5 text-primary" />
-              Sign In (/login)
-            </Link>
-          </Button>
+        <div className="space-y-2 border-t border-border pt-3">
+          {sidebarCollapsed ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mx-auto flex size-10"
+                onClick={toggleSidebar}
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="size-4 text-muted-foreground" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mx-auto flex size-10"
+                onClick={() => setIsDark(!isDark)}
+                aria-label="Toggle Light/Dark theme"
+                title={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
+              >
+                {isDark ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4" />}
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="mx-auto flex size-10"
+                asChild
+                title="Sign In / Switch Role"
+              >
+                <Link href="/login" aria-label="Sign In">
+                  <Lock className="size-4 text-primary" />
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
+                <span>Theme</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2.5"
+                  onClick={() => setIsDark(!isDark)}
+                  aria-label="Toggle Light/Dark theme"
+                >
+                  {isDark ? <Sun className="size-3.5 text-amber-400" /> : <Moon className="size-3.5" />}
+                  {isDark ? "Light" : "Dark"}
+                </Button>
+              </div>
+              <Button variant="outline" size="sm" className="w-full justify-start" asChild>
+                <Link href="/login">
+                  <Lock className="size-3.5 text-primary" />
+                  Sign In / Role
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 py-3 backdrop-blur-xl">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
+        <header className="shrink-0 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 sm:px-6 backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* Mobile Sidebar Trigger */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 md:hidden"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <PanelLeftOpen className="size-4" />
+            </Button>
+
+            {/* Desktop Expand Trigger when collapsed */}
+            {sidebarCollapsed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="hidden size-8 md:inline-flex text-muted-foreground hover:text-foreground"
+                onClick={toggleSidebar}
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="size-4" />
+              </Button>
+            )}
+
+            <h1 className="truncate text-sm sm:text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
               {nav === "scraper"
                 ? "New Discovery Scrape"
                 : nav === "leads"
-                  ? "Leads CRM & Export"
+                  ? "Leads CRM"
                   : nav === "history"
-                    ? "Scrape Run History"
+                    ? "Run History"
                     : nav === "profile"
                       ? "Account & Workspace"
                       : "Settings & API Keys"}
             </h1>
-            <Badge variant="amber" className="hidden sm:inline-flex">
-              {profile.display_name} · {profile.location.city}
-            </Badge>
-            <Badge variant={isDemo ? "outline" : "emerald"} className="text-[11px]">
-              {isDemo ? "Demo (Read-Only)" : "Admin"}
+            <Badge variant={isDemo ? "outline" : "emerald"} className="shrink-0 text-[11px]">
+              {isDemo ? "Demo" : "Admin"}
             </Badge>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="md:hidden w-36">
-              <Select value={nav} onValueChange={(v) => setNav(v as NavSection)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {navItems.map((i) => (
-                    <SelectItem key={i.id} value={i.id}>
-                      {i.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {nav === "scraper" ? (
+              <>
+                <Badge variant="amber" className="hidden lg:inline-flex">
+                  {profile.display_name} · {profile.location.city}
+                </Badge>
+                <Badge variant="outline" className="hidden font-mono sm:inline-flex">
+                  <Gauge className="size-3 text-primary" />
+                  {projectedQuota.toLocaleString()} / 10,000u
+                </Badge>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <Code2 className="size-3.5" />
+                      JSON
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                      <DialogTitle>Active NicheProfile JSON</DialogTitle>
+                      <DialogDescription>
+                        Auto-generated configuration passed to <code>lead-forge-engine/run_discovery.py</code>.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <pre className="max-h-96 overflow-auto rounded-xl border border-border bg-muted p-4 font-mono text-xs">
+                      {JSON.stringify(profile, null, 2)}
+                    </pre>
+                  </DialogContent>
+                </Dialog>
+              </>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={() => setNav("scraper")}>
+                <Play className="size-3.5 text-primary" />
+                New Scrape
+              </Button>
+            )}
 
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="size-8 md:hidden"
               onClick={() => setIsDark(!isDark)}
               aria-label="Toggle theme"
             >
-              {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {isDark ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4" />}
             </Button>
-
-            <Badge variant="outline" className="hidden font-mono sm:inline-flex">
-              <Gauge className="size-3 text-primary" />
-              {projectedQuota.toLocaleString()} / 10,000u
-            </Badge>
-
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Code2 className="size-3.5" />
-                  JSON
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Active NicheProfile JSON</DialogTitle>
-                  <DialogDescription>
-                    Auto-generated configuration passed to <code>lead-forge-engine/run_discovery.py</code>.
-                  </DialogDescription>
-                </DialogHeader>
-                <pre className="max-h-96 overflow-auto rounded-xl border border-border bg-muted p-4 font-mono text-xs">
-                  {JSON.stringify(profile, null, 2)}
-                </pre>
-              </DialogContent>
-            </Dialog>
           </div>
         </header>
 

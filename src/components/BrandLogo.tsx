@@ -1,9 +1,11 @@
 export function BrandLogo({
   size = "md",
   showSubtitle = false,
+  iconOnly = false,
 }: {
   size?: "sm" | "md" | "lg";
   showSubtitle?: boolean;
+  iconOnly?: boolean;
 }) {
   const iconClass = size === "lg" ? "size-11" : size === "sm" ? "size-7" : "size-9";
   const titleClass = size === "lg" ? "text-lg" : size === "sm" ? "text-sm" : "text-sm";
@@ -38,12 +40,14 @@ export function BrandLogo({
           fillOpacity="0.92"
         />
       </svg>
-      <div className="leading-tight">
-        <div className={`${titleClass} font-bold tracking-tight`} style={{ fontFamily: "var(--font-display)" }}>
-          Lead Forge
+      {!iconOnly && (
+        <div className="leading-tight min-w-0">
+          <div className={`${titleClass} font-bold tracking-tight truncate`} style={{ fontFamily: "var(--font-display)" }}>
+            Lead Forge
+          </div>
+          {showSubtitle && <div className="text-[11px] text-muted-foreground truncate">Lead Engine</div>}
         </div>
-        {showSubtitle && <div className="text-[11px] text-muted-foreground">Lead Engine</div>}
-      </div>
+      )}
     </div>
   );
 }
