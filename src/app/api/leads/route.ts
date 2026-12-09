@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
+import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
 import { type ClientDetails, getAllLeads, type LeadStatus, updateLeadRecord } from "@/lib/storage";
 
 export async function GET() {
-  const leads = await getAllLeads();
-  return NextResponse.json({ ok: true, leads });
+  const [leads, role] = await Promise.all([getAllLeads(), getCurrentRole()]);
+  return NextResponse.json({
+    ok: true,
+    role,
+    leads: role === "demo" ? leads.map(maskLeadForDemo) : leads,
+  });
 }
 
 export async function PATCH(req: Request) {
+  const role = await getCurrentRole();
+  if (role !== "admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden: Admin role required to modify leads." }, { status: 403 });
+  }
   try {
     const body = (await req.json()) as {
       id?: string;

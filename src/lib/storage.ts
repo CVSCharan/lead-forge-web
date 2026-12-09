@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { loadEngineDotEnv } from "@/lib/env";
 
 export type LeadStatus = "not_converted" | "contacted" | "replied" | "converted" | "archived";
 
@@ -60,9 +61,15 @@ const DATA_DIR = path.resolve(process.cwd(), "..", "lead-forge-engine", "data");
 const LEADS_FILE = path.join(DATA_DIR, "leads.json");
 const RUNS_FILE = path.join(DATA_DIR, "runs.json");
 
-function getSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+async function getSupabaseConfig(): Promise<{ url: string; key: string } | null> {
+  const engineEnv = await loadEngineDotEnv();
+  const url = (process.env.SUPABASE_URL || engineEnv.SUPABASE_URL)?.trim();
+  const key = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    engineEnv.SUPABASE_SECRET_KEY ||
+    engineEnv.SUPABASE_SERVICE_ROLE_KEY
+  )?.trim();
   if (!url || !key) return null;
   return { url: url.replace(/\/$/, ""), key };
 }
@@ -106,7 +113,7 @@ async function writeJson<T>(filePath: string, data: T): Promise<void> {
 }
 
 export async function getAllLeads(): Promise<StoredLead[]> {
-  const sb = getSupabaseConfig();
+  const sb = await getSupabaseConfig();
   if (sb) {
     const rows = await sbFetch<Record<string, unknown>[]>(
       sb,
@@ -141,7 +148,7 @@ export async function getAllLeads(): Promise<StoredLead[]> {
 }
 
 export async function getAllRuns(): Promise<ScrapeRun[]> {
-  const sb = getSupabaseConfig();
+  const sb = await getSupabaseConfig();
   if (sb) {
     const rows = await sbFetch<ScrapeRun[]>(sb, "scrape_runs?select=*&order=created_at.desc&limit=100");
     if (rows) return rows;
@@ -150,7 +157,7 @@ export async function getAllRuns(): Promise<ScrapeRun[]> {
 }
 
 export async function saveScrapeRun(run: ScrapeRun): Promise<void> {
-  const sb = getSupabaseConfig();
+  const sb = await getSupabaseConfig();
   if (sb) {
     await sbFetch(sb, "scrape_runs", {
       method: "POST",
@@ -239,7 +246,7 @@ export async function upsertScrapedLeads(
   const merged = Array.from(byKey.values()).sort((a, b) => b.qualification_score - a.qualification_score);
   await writeJson(LEADS_FILE, merged);
 
-  const sb = getSupabaseConfig();
+  const sb = await getSupabaseConfig();
   if (sb && merged.length > 0) {
     const payload = merged.slice(0, 100).map((l) => ({
       id: l.id,
@@ -315,7 +322,7 @@ export async function updateLeadRecord(
   leads[idx] = current;
   await writeJson(LEADS_FILE, leads);
 
-  const sb = getSupabaseConfig();
+  const sb = await getSupabaseConfig();
   if (sb) {
     await sbFetch(sb, `leads?id=eq.${encodeURIComponent(id)}`, {
       method: "PATCH",

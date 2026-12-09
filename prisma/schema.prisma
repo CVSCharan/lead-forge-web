@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  admin
+  demo
+}
+
+model UserProfile {
+  id         String   @id @default(uuid()) @db.Uuid
+  email      String   @unique
+  role       UserRole @default(demo)
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@map("user_profiles")
+}
+
+model CanonicalEntity {
+  id                    String   @id @default(uuid()) @db.Uuid
+  display_name          String
+  city                  String
+  primary_ig_handle     String?
+  primary_yt_channel_id String?
+  primary_email         String?
+  primary_whatsapp      String?
+  created_at            DateTime @default(now()) @db.Timestamptz
+  leads                 Lead[]
+
+  @@map("canonical_entities")
+}
+
+model ScrapeRun {
+  id              String   @id @default(uuid()) @db.Uuid
+  niche_id        String
+  display_name    String
+  city            String
+  mode            String
+  platforms       Json     @default("{}")
+  keywords        Json     @default("[]")
+  leads_found     Int      @default(0)
+  reachable_count Int      @default(0)
+  quota_used      Int      @default(0)
+  status          String   @default("completed")
+  actor_role      UserRole @default(admin)
+  created_at      DateTime @default(now()) @db.Timestamptz
+
+  @@map("scrape_runs")
+}
+
+model Lead {
+  id                    String            @id @default(uuid()) @db.Uuid
+  canonical_entity_id   String?           @db.Uuid
+  canonical_entity      CanonicalEntity?  @relation(fields: [canonical_entity_id], references: [id], onDelete: SetNull)
+  run_id                String?           @db.Uuid
+  slug                  String            @unique
+  niche_id              String
+  niche_profile_version String
+  source_platform       String
+  source_query          String
+  name                  String
+  youtube_channel_id    String?
+  youtube_subscribers   Int?
+  instagram_handle      String?
+  instagram_followers   Int?
+  email                 String?
+  whatsapp              String?
+  external_links        Json              @default("[]")
+  has_custom_website    Boolean           @default(false)
+  qualification_score   Int               @default(0)
+  raw_payload           Json              @default("{}")
+  status                String            @default("not_converted")
+  follow_up_date        DateTime?         @db.Date
+  notes                 String?
+  client_details        Json              @default("{}")
+  expires_at            DateTime          @default(dbgenerated("(now() + interval '90 days')")) @db.Timestamptz
+  created_at            DateTime          @default(now()) @db.Timestamptz
+  updated_at            DateTime          @default(now()) @updatedAt @db.Timestamptz
+  brand_kit             BrandKit?
+  claim_tokens          ClaimToken[]
+  booking_submissions   BookingSubmission[]
+  activity_log          LeadActivityLog[]
+
+  @@index([niche_id, status])
+  @@map("leads")
+}
+
+model LeadActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  lead_id    String   @db.Uuid
+  lead       Lead     @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  action     String
+  summary    String
+  actor_role UserRole @default(admin)
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@map("lead_activity_log")
+}
+
+model PossibleDuplicate {
+  id               String   @id @default(uuid()) @db.Uuid
+  lead_a_id        String   @db.Uuid
+  lead_b_id        String   @db.Uuid
+  token_sort_ratio Decimal  @db.Decimal(5, 2)
+  resolution       String   @default("pending")
+  created_at       DateTime @default(now()) @db.Timestamptz
+
+  @@unique([lead_a_id, lead_b_id])
+  @@map("possible_duplicates")
+}
+
+model BrandKit {
+  lead_slug            String   @id
+  lead                 Lead     @relation(fields: [lead_slug], references: [slug], onDelete: Cascade)
+  brand_name           String
+  tagline              String
+  vibe_theme           String
+  accent_override      String?
+  about_copy           String
+  offerings            Json     @default("[]")
+  featured_youtube_ids Json     @default("[]")
+  spotify_url          String?
+  booking_email        String?
+  whatsapp_url         String?
+  created_at           DateTime @default(now()) @db.Timestamptz
+  updated_at           DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  @@map("brand_kits")
+}
+
+model ClaimToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  lead_slug     String
+  lead          Lead      @relation(fields: [lead_slug], references: [slug], onDelete: Cascade)
+  token_sha256  String    @unique
+  sent_to_email String
+  expires_at    DateTime  @default(dbgenerated("(now() + interval '24 hours')")) @db.Timestamptz
+  used_at       DateTime? @db.Timestamptz
+  created_at    DateTime  @default(now()) @db.Timestamptz
+
+  @@map("claim_tokens")
+}
+
+model BookingSubmission {
+  id               String   @id @default(uuid()) @db.Uuid
+  submission_id    String   @unique @db.Uuid
+  lead_slug        String
+  lead             Lead     @relation(fields: [lead_slug], references: [slug], onDelete: Cascade)
+  inquirer_name    String
+  inquirer_contact String
+  event_details    String?
+  created_at       DateTime @default(now()) @db.Timestamptz
+
+  @@map("booking_submissions")
+}
+
+model QueryCache {
+  cache_key        String   @id
+  platform         String
+  response_summary Json     @default("{}")
+  fetched_at       DateTime @default(now()) @db.Timestamptz
+  ttl_hours        Int      @default(168)
+
+  @@map("query_cache")
+}

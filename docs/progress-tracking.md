@@ -5,7 +5,9 @@
 
 ## Completed
 - [x] Scaffold Next.js 15 App Router project (`lead-forge-web`) with `.gitignore`, `README.md`, `AGENTS.md`, and security headers
-- [x] Build Scraper Console at `/` (`ScraperConsole.tsx`, `/api/profiles`, `/api/leads`, `/api/scrape`) with customized scraping options
+- [x] Build Scraper Console at `/` (`ScraperConsole.tsx`, `/api/profiles`, `/api/leads`, `/api/scrape`, `/api/runs`) with customized scraping options, Light/Dark mode, Run History, From/To date & standard filters, and CSV/JSON Export
+- [x] Add Prisma schema (`prisma/schema.prisma`) and `admin` / `demo` RBAC (`auth.ts`, `middleware.ts`, PII masking, `/login`)
+- [x] Run live YouTube discovery batch (`music-bands-hyderabad`: `193` unique leads, `68` reachable, `901u` quota)
 - [x] Implement `/preview/[slug]` and `/client/[slug]` sharing `LeadSiteView.tsx` with 3 theme presets (`dark_stage`, `minimal_editorial`, `vibrant_studio`), `past_venues`, and `testimonials`
 - [x] Implement `BookingForm` (`/api/booking`) and `ClaimSiteButton` (`/api/claim`)
 - [x] Verify `npm run build` and live rendering in Chrome

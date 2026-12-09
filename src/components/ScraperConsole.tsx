@@ -56,6 +56,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import type { UserRole } from "@/lib/auth";
 import type { BrandKit } from "@/lib/brandkits";
 import type { EnvStatus } from "@/lib/env";
 import type { LeadStatus, ScrapeRun, StoredLead } from "@/lib/storage";
@@ -111,6 +112,7 @@ interface ScraperConsoleProps {
   initialRuns: ScrapeRun[];
   sampleKits?: BrandKit[];
   envStatus: EnvStatus;
+  role: UserRole;
 }
 
 type NavSection = "scraper" | "leads" | "history" | "profile" | "settings";
@@ -154,7 +156,9 @@ export function ScraperConsole({
   initialLeads,
   initialRuns,
   envStatus,
+  role,
 }: ScraperConsoleProps) {
+  const isDemo = role === "demo";
   const defaultProfile =
     initialProfiles.find((p) => p.niche_id === "music-bands-hyderabad") ?? initialProfiles[0];
 
@@ -611,6 +615,9 @@ export function ScraperConsole({
             <Badge variant="amber" className="hidden sm:inline-flex">
               {profile.display_name} · {profile.location.city}
             </Badge>
+            <Badge variant={isDemo ? "outline" : "emerald"} className="text-[11px]">
+              {isDemo ? "Demo (Read-Only)" : "Admin"}
+            </Badge>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1019,9 +1026,9 @@ export function ScraperConsole({
                         {running ? <Loader2 className="size-4 animate-spin" /> : <Terminal className="size-4" />}
                         Test Quota (Free)
                       </Button>
-                      <Button type="button" disabled={running} onClick={() => executeScrape(false)}>
+                      <Button type="button" disabled={running || isDemo} onClick={() => executeScrape(false)}>
                         {running ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-                        Start Live Scrape
+                        {isDemo ? "Live Scrape (Admin Only)" : "Start Live Scrape"}
                       </Button>
                     </div>
 
@@ -1092,11 +1099,11 @@ export function ScraperConsole({
                       <RotateCcw className="size-3.5" />
                       Reset Filters
                     </Button>
-                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0} onClick={exportCsv}>
+                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0 || isDemo} onClick={exportCsv}>
                       <Download className="size-3.5" />
                       Export CSV
                     </Button>
-                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0} onClick={exportJson}>
+                    <Button variant="outline" size="sm" disabled={filteredLeads.length === 0 || isDemo} onClick={exportJson}>
                       <FileJson className="size-3.5" />
                       Export JSON
                     </Button>
@@ -1441,9 +1448,9 @@ export function ScraperConsole({
                           </div>
                         </div>
 
-                        <Button type="button" disabled={savingLead} onClick={saveLeadDetails}>
+                        <Button type="button" disabled={savingLead || isDemo} onClick={saveLeadDetails}>
                           {savingLead ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                          Save Changes
+                          {isDemo ? "Save Disabled in Demo Mode" : "Save Changes"}
                         </Button>
 
                         {/* Activity Timeline */}

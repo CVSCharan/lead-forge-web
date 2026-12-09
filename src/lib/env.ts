@@ -42,7 +42,12 @@ export async function getEnvStatus(): Promise<EnvStatus> {
     serpapi: has("SERPAPI_API_KEY"),
     apify: has("APIFY_API_TOKEN"),
     gemini: has("GEMINI_API_KEY"),
-    supabase: has("SUPABASE_URL") && (has("SUPABASE_ANON_KEY") || has("SUPABASE_SERVICE_ROLE_KEY")),
+    supabase:
+      has("SUPABASE_URL") &&
+      (has("SUPABASE_PUBLISHABLE_KEY") ||
+        has("SUPABASE_SECRET_KEY") ||
+        has("SUPABASE_ANON_KEY") ||
+        has("SUPABASE_SERVICE_ROLE_KEY")),
     n8n: has("N8N_BOOKING_WEBHOOK_URL"),
     auth: has("ADMIN_EMAILS"),
   };

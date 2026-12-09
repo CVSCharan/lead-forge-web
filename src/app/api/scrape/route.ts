@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
+import { getCurrentRole } from "@/lib/auth";
 import { parseCsv } from "@/lib/csv";
 import { loadEngineDotEnv } from "@/lib/env";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -43,6 +44,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Missing profile configuration." }, { status: 400 });
     }
 
+    const role = await getCurrentRole();
+    if (role === "demo" && !body.dryRun) {
+      return NextResponse.json(
+        { ok: false, error: "Forbidden: Demo accounts can only run Dry-Run quota previews." },
+        { status: 403 }
+      );
+    }
+
     const engineDir = path.resolve(process.cwd(), "..", "lead-forge-engine");
     const scriptPath = path.join(engineDir, "run_discovery.py");
     const venvPython = path.join(engineDir, ".venv", "bin", "python");
@@ -73,7 +82,7 @@ export async function POST(req: Request) {
     const { stdout, stderr } = await execFileAsync(pythonBin, args, {
       cwd: engineDir,
       env,
-      timeout: 120000,
+      timeout: 300000,
     });
 
     const quotaMatch = (stderr + "\n" + stdout).match(/total=(\d+)\//);

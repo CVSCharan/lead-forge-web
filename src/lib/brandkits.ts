@@ -110,7 +110,7 @@ export const SAMPLE_BRAND_KITS: BrandKit[] = [
 
 async function fetchFromSupabase(slug: string): Promise<BrandKit | null> {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return null;
 
   try {
@@ -140,7 +140,7 @@ export async function getBrandKitBySlug(slug: string): Promise<BrandKit | null> 
 
 export async function listAllBrandKits(): Promise<BrandKit[]> {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (url && key) {
     try {
       const res = await fetch(`${url}/rest/v1/brand_kits?select=*&order=created_at.desc&limit=24`, {

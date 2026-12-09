@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/preview", "/client", "/api/booking", "/api/claim", "/_next", "/favicon.ico"];
+const PUBLIC_PREFIXES = ["/login", "/auth", "/preview", "/client", "/api/booking", "/api/claim", "/api/auth", "/_next", "/favicon.ico"];
 
 export function middleware(req: NextRequest) {
   const adminEmails = process.env.ADMIN_EMAILS?.trim();
   if (!adminEmails) {
-    // Local / unconfigured mode: allow workspace access
+    // Local / unconfigured mode: allow workspace access (respects lf_role cookie for demo preview)
     return NextResponse.next();
   }
 
@@ -14,12 +14,12 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check Supabase Auth session cookie when hosted auth is enabled
-  const hasSession = req.cookies
+  const hasSupabaseSession = req.cookies
     .getAll()
     .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token") && Boolean(c.value));
+  const isDemoSession = req.cookies.get("lf_role")?.value === "demo" && process.env.DEMO_ENABLED === "true";
 
-  if (!hasSession) {
+  if (!hasSupabaseSession && !isDemoSession) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }

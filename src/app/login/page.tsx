@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Flame, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Eye, Flame, Lock, Mail } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,8 +12,19 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+
+  async function enterRole(role: "admin" | "demo") {
+    await fetch("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+    router.push("/");
+    router.refresh();
+  }
 
   function handleMagicLink(e: React.FormEvent) {
     e.preventDefault();
@@ -74,11 +86,16 @@ export default function LoginPage() {
               </div>
             )}
 
-            <Button variant="ghost" size="sm" asChild className="w-full">
-              <Link href="/">
-                <ArrowLeft className="size-3.5" />
-                Back to Local Workspace
-              </Link>
+            <Separator />
+
+            <Button type="button" variant="outline" className="w-full" onClick={() => enterRole("demo")}>
+              <Eye className="size-4 text-primary" />
+              Try Demo Account (Read-Only, PII Masked)
+            </Button>
+
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => enterRole("admin")}>
+              <ArrowLeft className="size-3.5" />
+              Back to Local Admin Workspace
             </Button>
           </CardContent>
         </Card>

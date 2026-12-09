@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { type NicheProfile, ScraperConsole } from "@/components/ScraperConsole";
+import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
 import { listAllBrandKits } from "@/lib/brandkits";
 import { getEnvStatus } from "@/lib/env";
 import { getAllLeads, getAllRuns } from "@/lib/storage";
@@ -23,21 +24,25 @@ async function loadInitialProfiles(): Promise<NicheProfile[]> {
 }
 
 export default async function HomePage() {
-  const [profiles, leads, runs, sampleKits, envStatus] = await Promise.all([
+  const [profiles, leads, runs, sampleKits, envStatus, role] = await Promise.all([
     loadInitialProfiles(),
     getAllLeads(),
     getAllRuns(),
     listAllBrandKits(),
     getEnvStatus(),
+    getCurrentRole(),
   ]);
+
+  const visibleLeads = role === "demo" ? leads.map(maskLeadForDemo) : leads;
 
   return (
     <ScraperConsole
       initialProfiles={profiles}
-      initialLeads={leads}
+      initialLeads={visibleLeads}
       initialRuns={runs}
       sampleKits={sampleKits}
       envStatus={envStatus}
+      role={role}
     />
   );
 }
