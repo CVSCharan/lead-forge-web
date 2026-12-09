@@ -60,6 +60,37 @@ const DATA_DIR = path.resolve(process.cwd(), "..", "lead-forge-engine", "data");
 const LEADS_FILE = path.join(DATA_DIR, "leads.json");
 const RUNS_FILE = path.join(DATA_DIR, "runs.json");
 
+function getSupabaseConfig(): { url: string; key: string } | null {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return null;
+  return { url: url.replace(/\/$/, ""), key };
+}
+
+async function sbFetch<T>(
+  cfg: { url: string; key: string },
+  endpoint: string,
+  init?: RequestInit
+): Promise<T | null> {
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/${endpoint}`, {
+      ...init,
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    if (res.status === 204) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   try {
     const raw = await fs.readFile(filePath, "utf-8");
@@ -75,15 +106,58 @@ async function writeJson<T>(filePath: string, data: T): Promise<void> {
 }
 
 export async function getAllLeads(): Promise<StoredLead[]> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const rows = await sbFetch<Record<string, unknown>[]>(
+      sb,
+      "leads?select=id,run_id,niche_id,name,instagram_handle,email,whatsapp,youtube_subscribers,has_custom_website,qualification_score,youtube_channel_id,source_platform,status,follow_up_date,notes,client_details,created_at,updated_at&order=qualification_score.desc&limit=500"
+    );
+    if (rows) {
+      return rows.map((r: Record<string, unknown>) => ({
+        id: String(r.id ?? ""),
+        run_id: String(r.run_id ?? ""),
+        niche_id: String(r.niche_id ?? ""),
+        city: "",
+        band_name: String(r.name ?? ""),
+        ig_handle: String(r.instagram_handle ?? ""),
+        email: String(r.email ?? ""),
+        whatsapp: String(r.whatsapp ?? ""),
+        yt_subs: Number(r.youtube_subscribers ?? 0),
+        has_link_in_bio: !Boolean(r.has_custom_website),
+        qualification_score: Number(r.qualification_score ?? 0),
+        youtube_channel_id: String(r.youtube_channel_id ?? ""),
+        source: String(r.source_platform ?? "youtube"),
+        status: (r.status as LeadStatus) || "not_converted",
+        follow_up_date: String(r.follow_up_date ?? ""),
+        notes: String(r.notes ?? ""),
+        client_details: (r.client_details as ClientDetails) ?? {},
+        activity_log: [],
+        created_at: String(r.created_at ?? ""),
+        updated_at: String(r.updated_at ?? ""),
+      }));
+    }
+  }
   return readJson<StoredLead[]>(LEADS_FILE, []);
 }
 
 export async function getAllRuns(): Promise<ScrapeRun[]> {
+  const sb = getSupabaseConfig();
+  if (sb) {
+    const rows = await sbFetch<ScrapeRun[]>(sb, "scrape_runs?select=*&order=created_at.desc&limit=100");
+    if (rows) return rows;
+  }
   return readJson<ScrapeRun[]>(RUNS_FILE, []);
 }
 
 export async function saveScrapeRun(run: ScrapeRun): Promise<void> {
-  const runs = await getAllRuns();
+  const sb = getSupabaseConfig();
+  if (sb) {
+    await sbFetch(sb, "scrape_runs", {
+      method: "POST",
+      body: JSON.stringify(run),
+    });
+  }
+  const runs = await readJson<ScrapeRun[]>(RUNS_FILE, []);
   runs.unshift(run);
   await writeJson(RUNS_FILE, runs.slice(0, 200));
 }
@@ -164,6 +238,33 @@ export async function upsertScrapedLeads(
 
   const merged = Array.from(byKey.values()).sort((a, b) => b.qualification_score - a.qualification_score);
   await writeJson(LEADS_FILE, merged);
+
+  const sb = getSupabaseConfig();
+  if (sb && merged.length > 0) {
+    const payload = merged.slice(0, 100).map((l) => ({
+      id: l.id,
+      run_id: l.run_id || null,
+      slug: `${l.niche_id}-${l.band_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${l.id.slice(0, 6)}`,
+      niche_id: l.niche_id,
+      niche_profile_version: "1.0.0",
+      source_platform: l.source || "youtube",
+      source_query: l.niche_id,
+      name: l.band_name,
+      youtube_channel_id: l.youtube_channel_id || null,
+      youtube_subscribers: l.yt_subs,
+      instagram_handle: l.ig_handle || null,
+      email: l.email || null,
+      whatsapp: l.whatsapp || null,
+      has_custom_website: !l.has_link_in_bio,
+      qualification_score: l.qualification_score,
+      status: l.status,
+    }));
+    await sbFetch(sb, "leads?on_conflict=id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify(payload),
+    });
+  }
   return merged;
 }
 
@@ -213,5 +314,19 @@ export async function updateLeadRecord(
 
   leads[idx] = current;
   await writeJson(LEADS_FILE, leads);
+
+  const sb = getSupabaseConfig();
+  if (sb) {
+    await sbFetch(sb, `leads?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: current.status,
+        follow_up_date: current.follow_up_date || null,
+        notes: current.notes || null,
+        client_details: current.client_details,
+        updated_at: now,
+      }),
+    });
+  }
   return current;
 }
