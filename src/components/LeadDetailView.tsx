@@ -304,28 +304,30 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
             </CardHeader>
             <Separator />
             <CardContent className="grid gap-4">
-              <div className="grid gap-1.5">
-                <Label>Status</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as LeadStatus)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="not_converted">Not Converted</SelectItem>
-                    <SelectItem value="contacted">Contacted</SelectItem>
-                    <SelectItem value="replied">Replied</SelectItem>
-                    <SelectItem value="converted">Converted (Client)</SelectItem>
-                    <SelectItem value="archived">Archived</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label>Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as LeadStatus)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="not_converted">Not Converted</SelectItem>
+                      <SelectItem value="contacted">Contacted</SelectItem>
+                      <SelectItem value="replied">Replied</SelectItem>
+                      <SelectItem value="converted">Converted (Client)</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              <div className="grid gap-1.5">
-                <Label>
-                  <Calendar className="size-3.5 text-primary" />
-                  Follow-up Date
-                </Label>
-                <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+                <div className="grid gap-1.5">
+                  <Label>
+                    <Calendar className="size-3.5 text-primary" />
+                    Follow-up Date
+                  </Label>
+                  <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+                </div>
               </div>
 
               <div className="grid gap-1.5">
@@ -364,10 +366,10 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
                 />
               </div>
 
-              <div className="grid gap-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <Button type="button" disabled={saving || isDemo} onClick={handleSave} className="w-full">
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                  {isDemo ? "Editing Disabled in Demo Mode" : "Save Lead Details"}
+                  {isDemo ? "Editing Disabled (Demo)" : "Save Lead Details"}
                 </Button>
                 <Button
                   type="button"

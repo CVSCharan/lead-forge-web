@@ -862,7 +862,7 @@ export function ScraperConsole({
                   </CardHeader>
                   <Separator />
                   <CardContent className="grid gap-4">
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {(
                         [
                           ["reachability", "Contact"],
@@ -1542,8 +1542,12 @@ export function ScraperConsole({
                       <User className="size-6" />
                     </div>
                     <div>
-                      <div className="font-semibold">Workspace Owner</div>
-                      <div className="text-xs text-muted-foreground">Local Development Mode (Unauthenticated)</div>
+                      <div className="font-semibold">{isDemo ? "Demo Viewer" : "Workspace Admin"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {isDemo
+                          ? "Read-Only Access · Contact PII Masked"
+                          : "Full Access · JWKS JWT + Refresh Token Auth"}
+                      </div>
                     </div>
                   </div>
                   <div className="rounded-xl border border-border bg-muted/50 p-4 text-xs text-muted-foreground space-y-2">
@@ -1596,8 +1600,8 @@ export function ScraperConsole({
 
           {/* 5. SETTINGS */}
           {nav === "settings" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card>
+            <div className="grid gap-6 lg:grid-cols-12 items-start">
+              <Card className="lg:col-span-8">
                 <CardHeader>
                   <CardTitle className="text-base">API Keys (Session / .env)</CardTitle>
                   <CardDescription>
@@ -1605,7 +1609,7 @@ export function ScraperConsole({
                   </CardDescription>
                 </CardHeader>
                 <Separator />
-                <CardContent className="grid gap-4">
+                <CardContent className="grid gap-4 sm:grid-cols-2">
                   <div className="grid gap-1.5">
                     <div className="flex items-center justify-between">
                       <Label>YOUTUBE_API_KEY (10,000 units/day free)</Label>
@@ -1665,7 +1669,7 @@ export function ScraperConsole({
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="lg:col-span-4">
                 <CardHeader>
                   <CardTitle className="text-base">Appearance &amp; Compliance</CardTitle>
                   <CardDescription>UI theme mode and data retention policy.</CardDescription>
