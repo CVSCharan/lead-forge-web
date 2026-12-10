@@ -167,27 +167,29 @@ export function ScraperConsole({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab");
-    if (
-      tab === "dashboard" ||
-      tab === "scraper" ||
-      tab === "leads" ||
-      tab === "history" ||
-      tab === "users" ||
-      tab === "profile" ||
-      tab === "settings"
-    ) {
-      setNav(tab);
-    }
     const source = params.get("source");
-    if (
-      source === "all" ||
-      source === "youtube" ||
-      source === "google_search" ||
-      source === "instagram" ||
-      source === "google_maps"
-    ) {
-      setScraperSource(source);
-    }
+    queueMicrotask(() => {
+      if (
+        tab === "dashboard" ||
+        tab === "scraper" ||
+        tab === "leads" ||
+        tab === "history" ||
+        tab === "users" ||
+        tab === "profile" ||
+        tab === "settings"
+      ) {
+        setNav(tab);
+      }
+      if (
+        source === "all" ||
+        source === "youtube" ||
+        source === "google_search" ||
+        source === "instagram" ||
+        source === "google_maps"
+      ) {
+        setScraperSource(source);
+      }
+    });
   }, []);
   const [selectedId, setSelectedId] = useState(defaultProfile?.niche_id ?? "custom");
   const [profile, setProfile] = useState<NicheProfile>(

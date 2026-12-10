@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   AtSign,
@@ -65,6 +66,7 @@ export function AppShell({
   headerRight,
   children,
 }: AppShellProps) {
+  const router = useRouter();
   const isDemo = role === "demo";
   const {
     isDark,
@@ -94,7 +96,8 @@ export function AppShell({
 
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    router.push("/login");
+    router.refresh();
   }
 
   const resolvedLeadsCount = leadsCount ?? counts.leads;

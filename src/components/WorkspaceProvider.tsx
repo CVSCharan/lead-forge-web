@@ -42,10 +42,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("lf_theme");
-    if (savedTheme === "light") setIsDark(false);
-
     const savedCollapsed = window.localStorage.getItem("lf_sidebar_collapsed");
-    if (savedCollapsed === "true") setSidebarCollapsed(true);
+    queueMicrotask(() => {
+      if (savedTheme === "light") setIsDark(false);
+      if (savedCollapsed === "true") setSidebarCollapsed(true);
+    });
   }, []);
 
   useEffect(() => {

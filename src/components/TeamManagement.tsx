@@ -48,7 +48,10 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
   }
 
   useEffect(() => {
-    fetchUsers();
+    const t = setTimeout(() => {
+      void fetchUsers();
+    }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDemo]);
 

@@ -21,7 +21,9 @@ export default function ResetPasswordPage() {
     const hash = window.location.hash.replace(/^#/, "");
     const params = new URLSearchParams(hash);
     const accessToken = params.get("access_token");
-    if (accessToken) setToken(accessToken);
+    if (accessToken) {
+      queueMicrotask(() => setToken(accessToken));
+    }
   }, []);
 
   async function handleReset(e: React.FormEvent) {
