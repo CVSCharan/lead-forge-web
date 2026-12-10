@@ -114,7 +114,7 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
       }
       headerRight={
         <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-          <Link href="/">
+          <Link href="/?tab=scraper">
             <Play className="size-3.5 text-primary" />
             New Scrape
           </Link>

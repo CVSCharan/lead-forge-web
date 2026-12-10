@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import {
   Database,
   History,
+  LayoutDashboard,
   Lock,
   LogOut,
   Moon,
@@ -22,7 +23,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import type { UserRole } from "@/lib/auth";
 
-export type NavSection = "scraper" | "leads" | "history" | "users" | "profile" | "settings";
+export type NavSection = "dashboard" | "scraper" | "leads" | "history" | "users" | "profile" | "settings";
 
 interface NavItem {
   id: NavSection;
@@ -84,6 +85,7 @@ export function AppShell({
   }
 
   const coreItems: NavItem[] = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
     { id: "leads", label: "Leads", icon: Database, badge: leadsCount != null ? String(leadsCount) : undefined },
     { id: "history", label: "History", icon: History, badge: runsCount != null ? String(runsCount) : undefined },
@@ -145,7 +147,7 @@ export function AppShell({
         title={collapsed ? item.label : undefined}
       >
         <Link
-          href={item.id === "scraper" ? "/" : `/?tab=${item.id}`}
+          href={item.id === "dashboard" ? "/" : `/?tab=${item.id}`}
           aria-label={item.label}
           onClick={() => {
             if (closeMobile) setMobileNavOpen(false);

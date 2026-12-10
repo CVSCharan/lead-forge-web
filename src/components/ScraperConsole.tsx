@@ -36,6 +36,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell, type NavSection } from "@/components/AppShell";
+import { DashboardView } from "@/components/DashboardView";
 import { TeamManagement } from "@/components/TeamManagement";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -159,11 +160,12 @@ export function ScraperConsole({
   const defaultProfile =
     initialProfiles.find((p) => p.niche_id === "music-bands-hyderabad") ?? initialProfiles[0];
 
-  const [nav, setNav] = useState<NavSection>("scraper");
+  const [nav, setNav] = useState<NavSection>("dashboard");
 
   useEffect(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (
+      tab === "dashboard" ||
       tab === "scraper" ||
       tab === "leads" ||
       tab === "history" ||
@@ -558,17 +560,19 @@ export function ScraperConsole({
       runsCount={runs.length}
       headerLeft={
         <h1 className="truncate text-sm sm:text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-          {nav === "scraper"
-            ? "New Discovery Scrape"
-            : nav === "leads"
-              ? "Leads CRM"
-              : nav === "history"
-                ? "Run History"
-                : nav === "users"
-                  ? "Team & Users"
-                  : nav === "profile"
-                    ? "Account & Workspace"
-                    : "Settings & API Keys"}
+          {nav === "dashboard"
+            ? "Dashboard"
+            : nav === "scraper"
+              ? "New Discovery Scrape"
+              : nav === "leads"
+                ? "Leads CRM"
+                : nav === "history"
+                  ? "Run History"
+                  : nav === "users"
+                    ? "Team & Users"
+                    : nav === "profile"
+                      ? "Account & Workspace"
+                      : "Settings & API Keys"}
         </h1>
       }
       headerRight={
@@ -609,6 +613,11 @@ export function ScraperConsole({
         )
       }
     >
+          {/* 0. DASHBOARD OVERVIEW */}
+          {nav === "dashboard" && (
+            <DashboardView leads={leads} runs={runs} role={role} onNavigate={setNav} />
+          )}
+
           {/* 1. SCRAPER */}
           {nav === "scraper" && (
             <div className="grid gap-6 lg:grid-cols-12 items-start">
@@ -676,7 +685,7 @@ export function ScraperConsole({
                   </div>
 
                   {/* YouTube */}
-                  <Card className="p-4 gap-4">
+                  <Card className={`p-4 gap-4 transition-colors ${profile.platforms.youtube ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex size-9 items-center justify-center rounded-lg bg-red-500/10 text-red-500">
@@ -735,7 +744,7 @@ export function ScraperConsole({
                   </Card>
 
                   {/* Google Search */}
-                  <Card className="p-4 gap-3">
+                  <Card className={`p-4 gap-3 transition-colors ${profile.platforms.google_search ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex size-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
@@ -825,7 +834,7 @@ export function ScraperConsole({
                   </Card>
 
                   {/* Google Maps */}
-                  <Card className="p-4">
+                  <Card className={`p-4 transition-colors ${profile.platforms.google_maps ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
