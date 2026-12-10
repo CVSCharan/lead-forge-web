@@ -391,13 +391,13 @@ export function ScraperConsole({
     setRunning(true);
     setRunError("");
     setLastRunId(null);
-    setLogs(dryRun ? "Running quota dry-run..." : "Executing YouTube discovery engine...");
+    setLogs(dryRun ? "Running quota dry-run..." : "Executing multi-platform discovery engine...");
 
     try {
       const res = await fetch("/api/scrape", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile, dryRun, youtubeApiKey }),
+        body: JSON.stringify({ profile, dryRun, youtubeApiKey, serpApiKey, apifyToken }),
       });
       const data = (await res.json()) as {
         ok?: boolean;

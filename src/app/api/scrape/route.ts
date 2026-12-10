@@ -40,6 +40,8 @@ export async function POST(req: Request) {
       };
       dryRun?: boolean;
       youtubeApiKey?: string;
+      serpApiKey?: string;
+      apifyToken?: string;
     };
 
     if (!body.profile) {
@@ -112,6 +114,12 @@ export async function POST(req: Request) {
     const env = { ...engineDotEnv, ...process.env };
     if (body.youtubeApiKey && body.youtubeApiKey.trim()) {
       env.YOUTUBE_API_KEY = body.youtubeApiKey.trim();
+    }
+    if (body.serpApiKey && body.serpApiKey.trim()) {
+      env.SERPAPI_API_KEY = body.serpApiKey.trim();
+    }
+    if (body.apifyToken && body.apifyToken.trim()) {
+      env.APIFY_API_TOKEN = body.apifyToken.trim();
     }
 
     const { stdout, stderr } = await execFileAsync(pythonBin, args, {
