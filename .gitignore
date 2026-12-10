@@ -4,6 +4,7 @@ node_modules/
 # Next.js build output
 .next/
 out/
+.vercel/
 
 # Environment & secrets
 .env
@@ -13,3 +14,5 @@ out/
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+.env*
