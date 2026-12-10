@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -15,6 +18,7 @@ import {
   User,
   UserPlus,
 } from "lucide-react";
+import { validatePasswordStrength } from "@/lib/password";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +58,10 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [modalError, setModalError] = useState("");
   const [role, setRole] = useState<"admin" | "demo">("admin");
 
   // Selected User modal state
@@ -61,6 +69,8 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
   const [editRole, setEditRole] = useState<"admin" | "demo">("admin");
   const [savingRole, setSavingRole] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [manageAdminPassword, setManageAdminPassword] = useState("");
+  const [manageError, setManageError] = useState("");
 
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -99,28 +109,45 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
     });
   }, [users, searchQuery, roleFilter]);
 
+  const pwCheck = useMemo(() => validatePasswordStrength(password), [password]);
+
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
+    setModalError("");
+    if (!pwCheck.valid) {
+      setModalError(pwCheck.error || "Password does not meet security requirements.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setModalError("Passwords do not match.");
+      return;
+    }
+    if (!adminPassword) {
+      setModalError("Enter your current Admin password to authorize user creation.");
+      return;
+    }
     setCreating(true);
     setFeedback(null);
     try {
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, role }),
+        body: JSON.stringify({ email, password, role, adminPassword }),
       });
       const data = (await res.json()) as { ok?: boolean; user?: ManagedUser; error?: string };
       if (res.ok && data.ok && data.user) {
         setUsers((prev) => [data.user!, ...prev.filter((u) => u.email !== data.user!.email)]);
         setEmail("");
         setPassword("");
+        setConfirmPassword("");
+        setAdminPassword("");
         setAddOpen(false);
         setFeedback({
           type: "ok",
           text: `Created ${data.user.email} (${data.user.role}). Ready to sign in.`,
         });
       } else {
-        setFeedback({ type: "err", text: data.error || "Could not create user." });
+        setModalError(data.error || "Could not create user.");
       }
     } finally {
       setCreating(false);
@@ -131,25 +158,37 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
     setSelectedUser(u);
     setEditRole(u.role);
     setConfirmRemove(false);
+    setManageAdminPassword("");
+    setManageError("");
   }
 
   async function handleSaveRole() {
     if (!selectedUser) return;
+    setManageError("");
+    if (editRole === "admin" && !manageAdminPassword) {
+      setManageError("Current Admin password is required to promote a user to Admin.");
+      return;
+    }
     setSavingRole(true);
     setFeedback(null);
     try {
       const res = await fetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: selectedUser.id, role: editRole }),
+        body: JSON.stringify({
+          id: selectedUser.id,
+          role: editRole,
+          adminPassword: editRole === "admin" ? manageAdminPassword : undefined,
+        }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
         setUsers((prev) => prev.map((u) => (u.id === selectedUser.id ? { ...u, role: editRole } : u)));
         setSelectedUser((prev) => (prev ? { ...prev, role: editRole } : null));
+        setManageAdminPassword("");
         setFeedback({ type: "ok", text: `Updated ${selectedUser.email} to ${editRole}.` });
       } else {
-        setFeedback({ type: "err", text: data.error || "Failed to update role." });
+        setManageError(data.error || "Failed to update role.");
       }
     } finally {
       setSavingRole(false);
@@ -158,17 +197,27 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
 
   async function handleDeleteUser() {
     if (!selectedUser) return;
+    setManageError("");
+    if (!manageAdminPassword) {
+      setManageError("Enter your current Admin password to confirm removal.");
+      return;
+    }
     const target = selectedUser;
     setFeedback(null);
-    const res = await fetch(`/api/users?id=${encodeURIComponent(target.id)}`, { method: "DELETE" });
+    const res = await fetch("/api/users", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: target.id, adminPassword: manageAdminPassword }),
+    });
     const data = (await res.json()) as { ok?: boolean; error?: string };
     if (res.ok && data.ok) {
       setUsers((prev) => prev.filter((u) => u.id !== target.id));
       setSelectedUser(null);
       setConfirmRemove(false);
+      setManageAdminPassword("");
       setFeedback({ type: "ok", text: `Removed ${target.email}.` });
     } else {
-      setFeedback({ type: "err", text: data.error || "Could not remove user." });
+      setManageError(data.error || "Could not remove user.");
     }
   }
 
@@ -237,7 +286,7 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
                   Creates a confirmed Supabase Auth account and syncs <code>user_profiles</code>.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleCreateUser} className="grid gap-4 pt-1">
+              <form onSubmit={handleCreateUser} className="grid gap-3.5 pt-1">
                 <div className="grid gap-1.5">
                   <Label htmlFor="new-user-email">Email Address</Label>
                   <Input
@@ -251,14 +300,49 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="new-user-password">Temporary Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="new-user-password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      placeholder="Strong password (8+ chars)"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pr-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 pt-1 text-[11px]">
+                    {[
+                      ["8+ chars", pwCheck.checks.minLength],
+                      ["Uppercase", pwCheck.checks.uppercase],
+                      ["Lowercase", pwCheck.checks.lowercase],
+                      ["Number", pwCheck.checks.number],
+                      ["Special char", pwCheck.checks.special],
+                    ].map(([label, ok]) => (
+                      <span key={String(label)} className={ok ? "text-emerald-500" : "text-muted-foreground"}>
+                        {ok ? "✓" : "○"} {label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="confirm-user-password">Confirm Password</Label>
                   <Input
-                    id="new-user-password"
-                    type="password"
+                    id="confirm-user-password"
+                    type={showPassword ? "text" : "password"}
                     required
-                    minLength={8}
-                    placeholder="Minimum 8 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Re-enter temporary password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -273,6 +357,25 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="grid gap-1.5 rounded-xl border border-border bg-muted/30 p-3">
+                  <Label htmlFor="creator-admin-password" className="flex items-center gap-1.5 text-xs">
+                    <KeyRound className="size-3.5 text-primary" />
+                    Your Current Admin Password
+                  </Label>
+                  <Input
+                    id="creator-admin-password"
+                    type="password"
+                    required
+                    placeholder="Re-enter your password to authorize"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                  />
+                </div>
+                {modalError && (
+                  <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {modalError}
+                  </p>
+                )}
                 <Button type="submit" disabled={creating} className="w-full">
                   {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
                   Create User
@@ -432,6 +535,28 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
                     </p>
                   )}
                 </div>
+
+                {(confirmRemove || (editRole === "admin" && editRole !== selectedUser.role)) && !isSelectedSeed && (
+                  <div className="grid gap-1.5 rounded-xl border border-border bg-muted/30 p-3">
+                    <Label htmlFor="manage-admin-password" className="flex items-center gap-1.5 text-xs">
+                      <KeyRound className="size-3.5 text-primary" />
+                      Your Current Admin Password
+                    </Label>
+                    <Input
+                      id="manage-admin-password"
+                      type="password"
+                      placeholder="Confirm your Admin password"
+                      value={manageAdminPassword}
+                      onChange={(e) => setManageAdminPassword(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                {manageError && (
+                  <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {manageError}
+                  </p>
+                )}
 
                 {!confirmRemove ? (
                   <DialogFooter className="gap-2 sm:justify-between pt-2">

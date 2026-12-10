@@ -38,6 +38,7 @@ import {
 import { AppShell, type NavSection, type ScraperSource } from "@/components/AppShell";
 import { AuditLogsView } from "@/components/AuditLogsView";
 import { DashboardView } from "@/components/DashboardView";
+import { HistoryView } from "@/components/HistoryView";
 import { ProfileView, SettingsView } from "@/components/ProfileAndSettings";
 import { TeamManagement } from "@/components/TeamManagement";
 import { useWorkspace } from "@/components/WorkspaceProvider";
@@ -647,7 +648,7 @@ export function ScraperConsole({
               : nav === "leads"
                 ? "Leads CRM"
                 : nav === "history"
-                  ? "Previous Searches"
+                  ? "History"
                   : nav === "users"
                     ? "Team & Users"
                     : nav === "audit"
@@ -1654,102 +1655,27 @@ export function ScraperConsole({
             </div>
           )}
 
-          {/* 3. PREVIOUS SEARCHES */}
+          {/* 3. HISTORY */}
           {nav === "history" && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Previous Searches ({runs.length})</CardTitle>
-                <CardDescription>
-                  Click any previous search to open its discovered results, or load its configuration to re-run.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {runs.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground space-y-3">
-                    <p className="font-semibold text-foreground">No previous searches yet</p>
-                    <Button type="button" size="sm" onClick={() => setNav("scraper")}>
-                      Run Your First Search
-                    </Button>
-                  </div>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Search &amp; Location</TableHead>
-                        <TableHead>Mode</TableHead>
-                        <TableHead>Results</TableHead>
-                        <TableHead>Quota</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {runs.map((run) => (
-                        <TableRow
-                          key={run.id}
-                          className={run.mode === "live" ? "cursor-pointer hover:bg-accent/40" : ""}
-                          onClick={() => {
-                            if (run.mode === "live") {
-                              setRunFilter(run.id);
-                              setPage(1);
-                              setNav("leads");
-                            }
-                          }}
-                        >
-                          <TableCell className="font-mono text-xs text-muted-foreground">
-                            {run.created_at.slice(0, 16).replace("T", " ")}
-                          </TableCell>
-                          <TableCell>
-                            <div className="font-semibold">{run.display_name}</div>
-                            <div className="text-xs text-muted-foreground">{run.city}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={run.mode === "live" ? "emerald" : "outline"}>
-                              {run.mode === "live" ? "Live" : "Dry-Run"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="font-mono">{run.leads_found}</TableCell>
-                          <TableCell className="font-mono">{run.quota_used}u</TableCell>
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="inline-flex gap-2">
-                              {run.mode === "live" && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setRunFilter(run.id);
-                                    setPage(1);
-                                    setNav("leads");
-                                  }}
-                                >
-                                  View Results
-                                </Button>
-                              )}
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
-                                  setProfile({
-                                    ...profile,
-                                    niche_id: run.niche_id,
-                                    display_name: run.display_name,
-                                    location: { ...profile.location, city: run.city },
-                                    keywords: run.keywords.length ? run.keywords : profile.keywords,
-                                  });
-                                  setNav("scraper");
-                                }}
-                              >
-                                Re-run
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
+            <HistoryView
+              runs={runs}
+              onOpenResults={(runId) => {
+                setRunFilter(runId);
+                setPage(1);
+                setNav("leads");
+              }}
+              onRerunConfig={(run) => {
+                setProfile({
+                  ...profile,
+                  niche_id: run.niche_id,
+                  display_name: run.display_name,
+                  location: { ...profile.location, city: run.city },
+                  keywords: run.keywords.length ? run.keywords : profile.keywords,
+                });
+                setNav("scraper");
+              }}
+              onNewScrape={() => setNav("scraper")}
+            />
           )}
 
           {/* 3B. TEAM & USERS */}

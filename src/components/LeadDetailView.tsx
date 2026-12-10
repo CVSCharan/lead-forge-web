@@ -22,6 +22,14 @@ import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,6 +54,7 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
   const [testimonials, setTestimonials] = useState(initialLead.client_details?.testimonials || "");
   const [saving, setSaving] = useState(false);
   const [pitching, setPitching] = useState(false);
+  const [pitchOpen, setPitchOpen] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
 
   async function handlePitch() {
@@ -59,6 +68,7 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
       });
       const data = (await res.json()) as { ok?: boolean; mode?: string; message?: string; error?: string };
       if (res.ok && data.ok) {
+        setPitchOpen(false);
         setSavedMsg(
           data.mode === "n8n"
             ? "Lead sent to n8n AI Pitch workflow!"
@@ -375,10 +385,10 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
                   type="button"
                   variant="outline"
                   disabled={pitching || isDemo}
-                  onClick={handlePitch}
+                  onClick={() => setPitchOpen(true)}
                   className="w-full"
                 >
-                  {pitching ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                  <Send className="size-4" />
                   Send to n8n Pitch
                 </Button>
               </div>
@@ -393,6 +403,63 @@ export function LeadDetailView({ initialLead, role }: LeadDetailViewProps) {
           </Card>
         </div>
       </div>
+
+      <Dialog open={pitchOpen} onOpenChange={setPitchOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Send className="size-4 text-primary" />
+              Dispatch n8n AI Pitch
+            </DialogTitle>
+            <DialogDescription>
+              Review the lead summary and custom note before sending to your n8n pitch webhook.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 text-xs">
+            <div className="grid gap-2 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Lead</span>
+                <span className="font-semibold">{lead.band_name}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Pitch Angle</span>
+                <Badge variant={lead.pitch_angle === "upgrade_site" ? "amber" : "emerald"}>
+                  {lead.pitch_angle || (lead.has_link_in_bio ? "new_site" : "upgrade_site")}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Score</span>
+                <span className="font-mono font-semibold">{lead.qualification_score}/100</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Contact</span>
+                <span className="font-mono truncate max-w-[200px]">
+                  {lead.email || lead.whatsapp || (lead.ig_handle ? `@${lead.ig_handle}` : "YouTube")}
+                </span>
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="pitch-note-preview">Custom Pitch Note</Label>
+              <Textarea
+                id="pitch-note-preview"
+                rows={3}
+                placeholder="Optional angle or context for the AI pitch..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setPitchOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={pitching} onClick={handlePitch}>
+              {pitching ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              Confirm &amp; Dispatch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

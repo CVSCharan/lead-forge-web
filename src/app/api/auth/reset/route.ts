@@ -1,13 +1,30 @@
 import { NextResponse } from "next/server";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
+import { validatePasswordStrength } from "@/lib/password";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`reset:${ip}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
     const body = (await req.json()) as { access_token?: string; password?: string };
-    if (!body.access_token || !body.password || body.password.length < 8) {
+    if (!body.access_token || !body.password) {
       return NextResponse.json(
-        { ok: false, error: "Valid recovery token and password (8+ chars) required." },
+        { ok: false, error: "Valid recovery token and strong password required." },
         { status: 400 }
       );
+    }
+    const pwCheck = validatePasswordStrength(body.password);
+    if (!pwCheck.valid) {
+      return NextResponse.json({ ok: false, error: pwCheck.error || "Weak password." }, { status: 400 });
     }
 
     const supabaseUrl = process.env.SUPABASE_URL?.trim();
@@ -30,6 +47,16 @@ export async function POST(req: Request) {
       const err = (await updateRes.json().catch(() => ({}))) as { msg?: string };
       return NextResponse.json({ ok: false, error: err.msg || "Could not update password." }, { status: 400 });
     }
+
+    await Promise.all([
+      logAuditEvent({
+        event: "auth.password_reset",
+        actor: ip,
+        severity: "info",
+        summary: `Password updated via recovery link from ${ip}`,
+      }),
+      sendTelegramAlert("Password Reset Completed", [`IP: ${ip}`]),
+    ]);
 
     return NextResponse.json({ ok: true });
   } catch {

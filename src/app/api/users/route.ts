@@ -3,6 +3,8 @@ import { sendTelegramAlert } from "@/lib/alerts";
 import { logAuditEvent } from "@/lib/audit";
 import { getCurrentRole, getCurrentSessionEmail } from "@/lib/auth";
 import { loadEngineDotEnv } from "@/lib/env";
+import { isValidEmail, validatePasswordStrength } from "@/lib/password";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 async function getSupabaseAdminConfig(): Promise<{ url: string; key: string } | null> {
   const engineEnv = await loadEngineDotEnv();
@@ -15,6 +17,45 @@ async function getSupabaseAdminConfig(): Promise<{ url: string; key: string } | 
   )?.trim();
   if (!url || !key) return null;
   return { url, key };
+}
+
+async function verifyAdminPassword(
+  sb: { url: string; key: string },
+  adminEmail: string | null,
+  adminPassword: string | undefined
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!adminEmail) {
+    return { ok: false, status: 401, error: "Active Admin email session required." };
+  }
+  if (!adminPassword) {
+    return { ok: false, status: 400, error: "Current Admin password confirmation is required." };
+  }
+  const engineEnv = await loadEngineDotEnv();
+  const publishableKey =
+    (
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      engineEnv.SUPABASE_PUBLISHABLE_KEY ||
+      engineEnv.SUPABASE_ANON_KEY ||
+      sb.key
+    )?.trim() || sb.key;
+
+  const res = await fetch(`${sb.url}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: publishableKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    await logAuditEvent({
+      event: "team.reauth_failed",
+      actor: adminEmail,
+      severity: "warn",
+      summary: "Admin password re-verification failed on team management action",
+    });
+    return { ok: false, status: 401, error: "Current Admin password is incorrect." };
+  }
+  return { ok: true };
 }
 
 interface UserProfileRow {
@@ -83,22 +124,43 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Forbidden: Admin role required." }, { status: 403 });
   }
 
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`users:mut:${ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   const sb = await getSupabaseAdminConfig();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "Supabase admin credentials not configured." }, { status: 500 });
   }
 
   try {
-    const body = (await req.json()) as { email?: string; password?: string; role?: "admin" | "demo" };
+    const body = (await req.json()) as {
+      email?: string;
+      password?: string;
+      role?: "admin" | "demo";
+      adminPassword?: string;
+    };
     const email = (body.email || "").trim().toLowerCase();
     const password = body.password || "";
     const targetRole: "admin" | "demo" = body.role === "demo" ? "demo" : "admin";
 
-    if (!email || !email.includes("@")) {
-      return NextResponse.json({ ok: false, error: "Valid email is required." }, { status: 400 });
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ ok: false, error: "A valid email address is required." }, { status: 400 });
     }
-    if (password.length < 8) {
-      return NextResponse.json({ ok: false, error: "Password must be at least 8 characters." }, { status: 400 });
+    const pwCheck = validatePasswordStrength(password);
+    if (!pwCheck.valid) {
+      return NextResponse.json({ ok: false, error: pwCheck.error || "Weak password." }, { status: 400 });
+    }
+
+    const actor = await getCurrentSessionEmail();
+    const reauth = await verifyAdminPassword(sb, actor, body.adminPassword);
+    if (!reauth.ok) {
+      return NextResponse.json({ ok: false, error: reauth.error }, { status: reauth.status });
     }
 
     const headers = {
@@ -137,15 +199,15 @@ export async function POST(req: Request) {
     }
 
     const saved = ((await profileRes.json()) as UserProfileRow[])[0];
-    const actor = (await getCurrentSessionEmail()) || "admin";
+    const actorName = actor || "admin";
     await Promise.all([
       logAuditEvent({
         event: "team.user_created",
-        actor,
+        actor: actorName,
         severity: "info",
         summary: `Created ${targetRole} user ${email}`,
       }),
-      sendTelegramAlert("Team Member Added", [`Email: ${email}`, `Role: ${targetRole}`, `By: ${actor}`]),
+      sendTelegramAlert("Team Member Added", [`Email: ${email}`, `Role: ${targetRole}`, `By: ${actorName}`]),
     ]);
     return NextResponse.json({
       ok: true,
@@ -166,15 +228,32 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: false, error: "Forbidden: Admin role required." }, { status: 403 });
   }
 
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`users:mut:${ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   const sb = await getSupabaseAdminConfig();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "Supabase admin credentials not configured." }, { status: 500 });
   }
 
   try {
-    const body = (await req.json()) as { id?: string; role?: "admin" | "demo" };
+    const body = (await req.json()) as { id?: string; role?: "admin" | "demo"; adminPassword?: string };
     if (!body.id || (body.role !== "admin" && body.role !== "demo")) {
       return NextResponse.json({ ok: false, error: "Valid user id and role are required." }, { status: 400 });
+    }
+
+    if (body.role === "admin") {
+      const actor = await getCurrentSessionEmail();
+      const reauth = await verifyAdminPassword(sb, actor, body.adminPassword);
+      if (!reauth.ok) {
+        return NextResponse.json({ ok: false, error: reauth.error }, { status: reauth.status });
+      }
     }
 
     const res = await fetch(`${sb.url}/rest/v1/user_profiles?id=eq.${encodeURIComponent(body.id)}`, {
@@ -211,15 +290,32 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: false, error: "Forbidden: Admin role required." }, { status: 403 });
   }
 
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`users:mut:${ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
+
   const sb = await getSupabaseAdminConfig();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "Supabase admin credentials not configured." }, { status: 500 });
   }
 
   const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id")?.trim();
+  const body = (await req.json().catch(() => ({}))) as { id?: string; adminPassword?: string };
+  const id = (body.id || searchParams.get("id") || "").trim();
+  const adminPassword = body.adminPassword || req.headers.get("x-admin-password") || undefined;
   if (!id) {
     return NextResponse.json({ ok: false, error: "Missing user id." }, { status: 400 });
+  }
+
+  const currentEmailRaw = await getCurrentSessionEmail();
+  const reauth = await verifyAdminPassword(sb, currentEmailRaw, adminPassword);
+  if (!reauth.ok) {
+    return NextResponse.json({ ok: false, error: reauth.error }, { status: reauth.status });
   }
 
   const headers = { apikey: sb.key, Authorization: `Bearer ${sb.key}` };

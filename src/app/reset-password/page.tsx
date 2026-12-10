@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, KeyRound, Loader2, LogIn } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { validatePasswordStrength } from "@/lib/password";
 
 export default function ResetPasswordPage() {
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+
+  const pwCheck = useMemo(() => validatePasswordStrength(password), [password]);
 
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, "");
@@ -28,6 +32,14 @@ export default function ResetPasswordPage() {
 
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
+    if (!pwCheck.valid) {
+      setError(pwCheck.error || "Password does not meet security requirements.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -70,9 +82,33 @@ export default function ResetPasswordPage() {
                     type="password"
                     required
                     minLength={8}
-                    placeholder="At least 8 characters"
+                    placeholder="Strong password (8+ chars)"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <div className="grid grid-cols-2 gap-1 pt-1 text-[11px]">
+                    {[
+                      ["8+ chars", pwCheck.checks.minLength],
+                      ["Uppercase", pwCheck.checks.uppercase],
+                      ["Lowercase", pwCheck.checks.lowercase],
+                      ["Number", pwCheck.checks.number],
+                      ["Special char", pwCheck.checks.special],
+                    ].map(([label, ok]) => (
+                      <span key={String(label)} className={ok ? "text-emerald-500" : "text-muted-foreground"}>
+                        {ok ? "✓" : "○"} {label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="confirm-new-password">Confirm New Password</Label>
+                  <Input
+                    id="confirm-new-password"
+                    type="password"
+                    required
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                   />
                 </div>
                 {error && (

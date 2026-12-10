@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { logAuditEvent } from "@/lib/audit";
+import { isValidEmail } from "@/lib/password";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
@@ -19,8 +21,8 @@ export async function POST(req: Request) {
     if (!(await verifyTurnstileToken(body.turnstileToken, ip))) {
       return NextResponse.json({ ok: false, error: "Bot verification failed. Please retry." }, { status: 400 });
     }
-    if (!email) {
-      return NextResponse.json({ ok: false, error: "Email is required." }, { status: 400 });
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ ok: false, error: "A valid email address is required." }, { status: 400 });
     }
     if (email === "demo@leadforge.local" || email.startsWith("demo@")) {
       return NextResponse.json(
@@ -52,6 +54,13 @@ export async function POST(req: Request) {
       const err = (await recoverRes.json().catch(() => ({}))) as { msg?: string };
       return NextResponse.json({ ok: false, error: err.msg || "Could not send reset email." }, { status: 400 });
     }
+
+    await logAuditEvent({
+      event: "auth.recovery_requested",
+      actor: email,
+      severity: "info",
+      summary: `Password recovery link requested from ${ip}`,
+    });
 
     return NextResponse.json({ ok: true });
   } catch {

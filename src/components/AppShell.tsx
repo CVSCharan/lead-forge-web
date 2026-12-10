@@ -116,7 +116,7 @@ export function AppShell({
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
     { id: "leads", label: "Leads", icon: Database, badge: resolvedLeadsCount != null ? String(resolvedLeadsCount) : undefined },
-    { id: "history", label: "Previous Searches", icon: History, badge: resolvedRunsCount != null ? String(resolvedRunsCount) : undefined },
+    { id: "history", label: "History", icon: History, badge: resolvedRunsCount != null ? String(resolvedRunsCount) : undefined },
   ];
 
   const workspaceItems: NavItem[] = [

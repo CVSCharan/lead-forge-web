@@ -18,6 +18,8 @@
 
 - [x] Fix `prisma/seed.mjs` IPv4 Supabase REST fallback (`npm run db:seed` verified) and add `node --test` unit tests (`npm test`)
 - [x] Wire global Audit Logs (`src/lib/audit.ts`, `/api/audit-logs`, `AuditLogsView.tsx`), Telegram ops alerts (`src/lib/alerts.ts`), modal-based **Profile** & **Settings** (`ProfileAndSettings.tsx`), and nested lead error boundary (`src/app/leads/[id]/error.tsx`)
+- [x] Harden user & auth security (`src/lib/password.ts`, `tests/password.test.mjs`, Admin password re-verification on `/api/users`, rate limiting + password strength on `/api/auth/reset`, `TeamManagement.tsx`, `reset-password/page.tsx`)
+- [x] Rename `Previous Searches` → `History` with Run Cards + Details Modal (`HistoryView.tsx`) and add Pitch Payload Preview Modal in `LeadDetailView.tsx`
 
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
