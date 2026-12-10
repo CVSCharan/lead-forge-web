@@ -10,16 +10,22 @@
 1. In **Cloudflare Dashboard -> Turnstile**, create a widget for your domain (and `localhost` for testing).
 2. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in your hosting environment variables.
 
-## 3. Connect n8n AI Pitch Workflow (Optional)
-1. Import `docs/lead-forge/n8n-pitch-workflow.json` into your n8n instance and attach your Gemini/OpenAI + Gmail/WhatsApp nodes.
-2. Activate the workflow and set `N8N_PITCH_WEBHOOK_URL` (and `N8N_BOOKING_WEBHOOK_URL` if using public booking forms).
+## 3. Deploy `n8n` + `lead-forge-engine` (Oracle Cloud Always Free \$0/yr or Local)
+1. On an Oracle Cloud Always Free `VM.Standard.A1.Flex` VM (≤ 4 OCPUs / 24 GB RAM, ≤ 200 GB storage, ports `80`/`443` open):
+   ```bash
+   git clone https://github.com/CVSCharan/lead-forge-engine.git && cd lead-forge-engine
+   cp .env.example .env
+   # Set YOUTUBE_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY, N8N_DOMAIN, WORKER_SHARED_SECRET
+   docker compose up -d --build
+   ```
+2. Open `https://<N8N_DOMAIN>`, import `docs/lead-forge/n8n-scrape-workflow.json` and `docs/lead-forge/n8n-pitch-workflow.json`, and toggle both **Active**.
 
-## 4. Deploy to Cloudflare Pages (Commercial Free Tier)
-1. Connect GitHub repository `CVSCharan/lead-forge-web` in **Cloudflare Pages** (or Vercel).
-2. Configure all variables from `.env.example`:
-   - `DATABASE_URL`, `DIRECT_URL`
-   - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`
-   - `ADMIN_EMAILS`, `DEMO_ENABLED=true`
-   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
-   - `N8N_PITCH_WEBHOOK_URL`, `N8N_BOOKING_WEBHOOK_URL`
-3. Verify `/api/health` returns `{"ok":true}` and `/login` signs in with your Admin credentials.
+## 4. Deploy `lead-forge-web` to Vercel (Hobby Free Tier)
+1. Connect GitHub repository `CVSCharan/lead-forge-web` in **Vercel** (`Framework: Next.js`, `Root Directory: ./`).
+2. Add Environment Variables in **Vercel Project Settings → Environment Variables**:
+   - **Database & Supabase:** `DATABASE_URL` *(real Supabase Transaction Pooler region, not `[REGION]`)*, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`
+   - **Auth & RBAC:** `ADMIN_EMAILS`, `DEMO_ENABLED=true`
+   - **Webhooks & Alerts (Optional):** `N8N_SCRAPE_WEBHOOK_URL`, `N8N_PITCH_WEBHOOK_URL`, `N8N_BOOKING_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`
+   - **Bot Protection (Optional):** `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
+3. In **Supabase Dashboard → Authentication → URL Configuration**, add `https://<your-vercel-domain>/reset-password` to **Redirect URLs**.
+4. Verify `/api/health` returns `{"ok":true}` and `/login` signs in with your Admin credentials.
