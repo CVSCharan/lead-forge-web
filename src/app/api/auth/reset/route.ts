@@ -55,7 +55,12 @@ export async function POST(req: Request) {
         severity: "info",
         summary: `Password updated via recovery link from ${ip}`,
       }),
-      sendTelegramAlert("Password Reset Completed", [`IP: ${ip}`]),
+      sendTelegramAlert({
+        title: "Password Reset Completed",
+        severity: "warn",
+        fields: { IP: ip },
+        actionPath: "/?tab=audit",
+      }),
     ]);
 
     return NextResponse.json({ ok: true });

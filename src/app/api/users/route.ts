@@ -207,7 +207,12 @@ export async function POST(req: Request) {
         severity: "info",
         summary: `Created ${targetRole} user ${email}`,
       }),
-      sendTelegramAlert("Team Member Added", [`Email: ${email}`, `Role: ${targetRole}`, `By: ${actorName}`]),
+      sendTelegramAlert({
+        title: "Team Member Added",
+        severity: "info",
+        fields: { Email: email, Role: targetRole, By: actorName },
+        actionPath: "/?tab=users",
+      }),
     ]);
     return NextResponse.json({
       ok: true,
@@ -354,10 +359,12 @@ export async function DELETE(req: Request) {
       severity: "warn",
       summary: `Deleted user ${targetEmail || id}`,
     }),
-    sendTelegramAlert("Team Member Removed", [
-      `Target: ${targetEmail || id}`,
-      `By: ${currentEmail || "admin"}`,
-    ]),
+    sendTelegramAlert({
+      title: "Team Member Removed",
+      severity: "warn",
+      fields: { Target: targetEmail || id, By: currentEmail || "admin" },
+      actionPath: "/?tab=audit",
+    }),
   ]);
 
   return NextResponse.json({ ok: true, id });

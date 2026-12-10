@@ -54,11 +54,12 @@ export async function POST(req: Request) {
           severity: "info",
           summary: `Booking inquiry for ${body.lead_slug} by ${body.inquirer_name}`,
         }),
-        sendTelegramAlert("New Booking Inquiry", [
-          `Lead: ${body.lead_slug}`,
-          `From: ${body.inquirer_name} (${body.inquirer_contact})`,
-          `Mode: n8n`,
-        ]),
+        sendTelegramAlert({
+          title: "New Booking Inquiry",
+          severity: "info",
+          fields: { Lead: body.lead_slug, From: body.inquirer_name, Contact: body.inquirer_contact, Mode: "n8n" },
+          actionPath: "/?tab=leads",
+        }),
       ]);
       return NextResponse.json({ ok: true, mode: "n8n" });
     }
@@ -70,10 +71,12 @@ export async function POST(req: Request) {
         severity: "info",
         summary: `Demo booking inquiry for ${body.lead_slug} by ${body.inquirer_name}`,
       }),
-      sendTelegramAlert("New Booking Inquiry (Demo)", [
-        `Lead: ${body.lead_slug}`,
-        `From: ${body.inquirer_name} (${body.inquirer_contact})`,
-      ]),
+      sendTelegramAlert({
+        title: "New Booking Inquiry (Demo)",
+        severity: "info",
+        fields: { Lead: body.lead_slug, From: body.inquirer_name, Contact: body.inquirer_contact },
+        actionPath: "/?tab=leads",
+      }),
     ]);
 
     return NextResponse.json({ ok: true, mode: "demo", submission_id: body.submission_id });

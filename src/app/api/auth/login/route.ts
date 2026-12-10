@@ -98,7 +98,12 @@ export async function POST(req: Request) {
         severity: "info",
         summary: `Admin signed in from ${ip}`,
       }),
-      sendTelegramAlert("Admin Login", [`User: ${adminEmail}`, `IP: ${ip}`]),
+      sendTelegramAlert({
+        title: "Admin Login",
+        severity: "info",
+        fields: { User: adminEmail, IP: ip },
+        actionPath: "/?tab=audit",
+      }),
     ]);
 
     const res = NextResponse.json({ ok: true, role: "admin", email: adminEmail });

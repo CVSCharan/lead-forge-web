@@ -80,11 +80,12 @@ export async function POST(req: Request) {
           severity: "info",
           summary: `Dispatched n8n pitch for ${lead.band_name} (${payload.pitch_angle})`,
         }),
-        sendTelegramAlert("Lead Pitch Dispatched", [
-          `Lead: ${lead.band_name}`,
-          `Angle: ${payload.pitch_angle}`,
-          `Score: ${lead.qualification_score}`,
-        ]),
+        sendTelegramAlert({
+          title: "Lead Pitch Dispatched",
+          severity: "info",
+          fields: { Lead: lead.band_name, Angle: payload.pitch_angle, Score: `${lead.qualification_score}/100` },
+          actionPath: `/leads/${lead.id}`,
+        }),
       ]);
       return NextResponse.json({ ok: true, mode: "n8n", lead_id: lead.id });
     }

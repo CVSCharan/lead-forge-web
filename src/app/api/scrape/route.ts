@@ -175,11 +175,16 @@ export async function POST(req: Request) {
       ...(body.dryRun
         ? []
         : [
-            sendTelegramAlert("Scrape Run Completed", [
-              `Niche: ${body.profile.display_name || "Custom Niche"}`,
-              `Leads Found: ${csvRows.length}`,
-              `Quota Used: ${quotaUsed}`,
-            ]),
+            sendTelegramAlert({
+              title: "Scrape Run Completed",
+              severity: "info",
+              fields: {
+                Niche: body.profile.display_name || "Custom Niche",
+                Leads: csvRows.length,
+                Quota: `${quotaUsed}u`,
+              },
+              actionPath: "/?tab=history",
+            }),
           ]),
     ]);
 
@@ -202,7 +207,12 @@ export async function POST(req: Request) {
         severity: "error",
         summary: errMsg.slice(0, 220),
       }),
-      sendTelegramAlert("Scrape Run Failed", [errMsg.slice(0, 300)]),
+      sendTelegramAlert({
+        title: "Scrape Run Failed",
+        severity: "error",
+        fields: { Error: errMsg.slice(0, 300) },
+        actionPath: "/?tab=audit",
+      }),
     ]);
     return NextResponse.json(
       {
