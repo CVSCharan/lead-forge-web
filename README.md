@@ -3,11 +3,11 @@
 Next.js 15 App Router frontend for **Lead Forge** — includes the **Scraper Console & Leads CRM** (`/`), **Lead Detail Inspector** (`/leads/[id]`), **Team & User Management**, **JWKS JWT + Refresh Token Auth**, and swappable prospect/client views (`/preview/[slug]`, `/client/[slug]`).
 
 ## Routes
-- `/` — **Workspace Console:** Unified `AppShell` with collapsible AI-chatbot-style sidebar (`Pipeline`: Scraper, Leads, History; `Workspace`: Team, Profile, Settings) and Top Navbar. Supports `?tab=scraper|leads|history|users|profile|settings`.
-- `/leads/[id]` — **Lead Detail Page:** Full contact & online presence links, Website Audit findings, extracted bio & top videos, conversion status/notes/client deliverables editor, and **Send to n8n Pitch** trigger.
-- `/login`, `/forgot-password`, `/reset-password` — **Auth Flows:** Supabase Password + JWKS JWT (`jose`) + Refresh Token rotation (`httpOnly` cookies), Demo read-only mode, and password recovery.
+- `/` — **Workspace Console:** Unified `AppShell` with collapsible sidebar (`Pipeline`: Dashboard, Scraper, Leads, History; `Workspace`: Team, Audit Logs, Profile, Settings) and Top Navbar. Supports `?tab=dashboard|scraper|leads|history|users|audit|profile|settings`.
+- `/leads/[id]` — **Lead Detail Page:** Full contact & online presence links, Website Audit findings, extracted bio & top videos, conversion status/notes/client deliverables editor, **Send to n8n Pitch** preview modal, and nested error boundary.
+- `/login`, `/forgot-password`, `/reset-password` — **Auth Flows:** Supabase Password + JWKS JWT (`jose`) + Refresh Token rotation (`httpOnly` cookies), Demo read-only mode, and password recovery with strength policy.
 - `/preview/[slug]` & `/client/[slug]` — **Swappable Views** (`noindex, nofollow` on preview) backed by Supabase `BrandKit` data (with sample fallback), booking form, and claim flow.
-- `/api/health`, `/icon.svg`, `/manifest.webmanifest`, `/robots.txt`, `/not-found` — Production healthcheck, custom SVG brand mark/favicon, PWA manifest, robots policy, and RBAC-aware 404/error boundaries.
+- `/api/health`, `/api/audit-logs`, `/icon.svg`, `/manifest.webmanifest`, `/robots.txt`, `/not-found` — Production healthcheck, Admin-only audit trail + Telegram ops alerts, custom SVG brand mark/favicon, PWA manifest, robots policy, and RBAC-aware 404/error boundaries.
 
 ## Local Development
 **macOS / Linux (`zsh`/`bash`):**
@@ -34,8 +34,10 @@ npm run db:deploy
 npm run db:seed
 ```
 
-## Deployment
-- Recommended free commercial hosting: **Cloudflare Pages** (connect `CVSCharan/lead-forge-web`, set `ADMIN_EMAILS`, Supabase keys, and `N8N_PITCH_WEBHOOK_URL`).
+## Deployment (Vercel Split Architecture)
+- **`lead-forge-web` → Deploy on Vercel:** Connect `CVSCharan/lead-forge-web` (`Framework: Next.js`, `Root Directory: ./`). Add your `.env` variables in **Vercel Project Settings → Environment Variables** (`SUPABASE_*`, `ADMIN_EMAILS`, pooled `DATABASE_URL` with your real region, `DIRECT_URL`, plus optional `N8N_*_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TURNSTILE_*`).
+- **`lead-forge-engine` → Keep off Vercel:** Python scraping batches run locally or on a dedicated worker/VPS and sync to the shared Supabase Postgres DB. When hosted on Vercel, `/api/scrape` automatically dispatches jobs to `N8N_SCRAPE_WEBHOOK_URL`.
+- **Supabase Redirect URL:** Add `https://<your-vercel-domain>/reset-password` in **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
 
 ## Docs
 - [AGENTS.md](./AGENTS.md)

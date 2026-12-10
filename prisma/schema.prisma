@@ -173,3 +173,15 @@ model QueryCache {
 
   @@map("query_cache")
 }
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  event      String
+  actor      String
+  severity   String   @default("info")
+  summary    String
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@index([created_at(sort: Desc)])
+  @@map("audit_logs")
+}
