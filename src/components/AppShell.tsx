@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import {
+  AtSign,
   Database,
   History,
   LayoutDashboard,
   Lock,
   LogOut,
+  MapPin,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   SlidersHorizontal,
   Sun,
   User,
   Users,
+  Video,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import type { UserRole } from "@/lib/auth";
 
 export type NavSection = "dashboard" | "scraper" | "leads" | "history" | "users" | "profile" | "settings";
+export type ScraperSource = "all" | "youtube" | "google_search" | "instagram" | "google_maps";
 
 interface NavItem {
   id: NavSection;
@@ -35,6 +40,8 @@ interface NavItem {
 interface AppShellProps {
   activeNav: NavSection;
   onSelectNav?: (nav: NavSection) => void;
+  activeScraperSource?: ScraperSource;
+  onSelectScraperSource?: (source: ScraperSource) => void;
   role: UserRole;
   leadsCount?: number;
   runsCount?: number;
@@ -46,6 +53,8 @@ interface AppShellProps {
 export function AppShell({
   activeNav,
   onSelectNav,
+  activeScraperSource = "all",
+  onSelectScraperSource,
   role,
   leadsCount,
   runsCount,
@@ -97,6 +106,62 @@ export function AppShell({
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
+  const scraperSubItems: { id: Exclude<ScraperSource, "all">; label: string; icon: typeof Video }[] = [
+    { id: "youtube", label: "YouTube", icon: Video },
+    { id: "google_search", label: "Google Search", icon: Search },
+    { id: "instagram", label: "Instagram", icon: AtSign },
+    { id: "google_maps", label: "Google Maps", icon: MapPin },
+  ];
+
+  function renderScraperSubItems(closeMobile?: boolean) {
+    return (
+      <div className="ml-4 grid gap-0.5 border-l border-border/70 pl-2.5 py-0.5">
+        {scraperSubItems.map((sub) => {
+          const SubIcon = sub.icon;
+          const subActive = activeNav === "scraper" && activeScraperSource === sub.id;
+          if (onSelectNav && onSelectScraperSource) {
+            return (
+              <Button
+                key={sub.id}
+                type="button"
+                variant={subActive ? "secondary" : "ghost"}
+                size="sm"
+                className="h-8 justify-start gap-2 px-2.5 text-xs font-medium"
+                onClick={() => {
+                  onSelectNav("scraper");
+                  onSelectScraperSource(sub.id);
+                  if (closeMobile) setMobileNavOpen(false);
+                }}
+              >
+                <SubIcon className={`size-3.5 shrink-0 ${subActive ? "text-primary" : "text-muted-foreground"}`} />
+                <span className="truncate">{sub.label}</span>
+              </Button>
+            );
+          }
+          return (
+            <Button
+              key={sub.id}
+              variant={subActive ? "secondary" : "ghost"}
+              size="sm"
+              className="h-8 justify-start gap-2 px-2.5 text-xs font-medium"
+              asChild
+            >
+              <Link
+                href={`/?tab=scraper&source=${sub.id}`}
+                onClick={() => {
+                  if (closeMobile) setMobileNavOpen(false);
+                }}
+              >
+                <SubIcon className={`size-3.5 shrink-0 ${subActive ? "text-primary" : "text-muted-foreground"}`} />
+                <span className="truncate">{sub.label}</span>
+              </Link>
+            </Button>
+          );
+        })}
+      </div>
+    );
+  }
+
   function renderNavButton(item: NavItem, collapsed: boolean, closeMobile?: boolean) {
     const Icon = item.icon;
     const active = activeNav === item.id;
@@ -127,6 +192,7 @@ export function AppShell({
           className={collapsed ? "mx-auto size-10" : "justify-between font-medium"}
           onClick={() => {
             onSelectNav(item.id);
+            if (item.id === "scraper" && onSelectScraperSource) onSelectScraperSource("all");
             if (closeMobile) setMobileNavOpen(false);
           }}
           title={collapsed ? item.label : undefined}
@@ -189,7 +255,12 @@ export function AppShell({
                   <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Pipeline
                   </div>
-                  {coreItems.map((item) => renderNavButton(item, false, true))}
+                  {coreItems.map((item) => (
+                    <div key={item.id} className="grid gap-1">
+                      {renderNavButton(item, false, true)}
+                      {item.id === "scraper" && renderScraperSubItems(true)}
+                    </div>
+                  ))}
                 </nav>
                 <nav className="grid gap-1">
                   <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -254,7 +325,12 @@ export function AppShell({
                   Pipeline
                 </div>
               )}
-              {coreItems.map((item) => renderNavButton(item, sidebarCollapsed))}
+              {coreItems.map((item) => (
+                <div key={item.id} className="grid gap-1">
+                  {renderNavButton(item, sidebarCollapsed)}
+                  {!sidebarCollapsed && item.id === "scraper" && renderScraperSubItems()}
+                </div>
+              ))}
             </nav>
 
             <nav className="grid gap-1 border-t border-border/60 pt-3">

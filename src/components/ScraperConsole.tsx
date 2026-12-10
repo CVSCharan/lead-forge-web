@@ -35,7 +35,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { AppShell, type NavSection } from "@/components/AppShell";
+import { AppShell, type NavSection, type ScraperSource } from "@/components/AppShell";
 import { DashboardView } from "@/components/DashboardView";
 import { TeamManagement } from "@/components/TeamManagement";
 import { Badge } from "@/components/ui/badge";
@@ -161,9 +161,11 @@ export function ScraperConsole({
     initialProfiles.find((p) => p.niche_id === "music-bands-hyderabad") ?? initialProfiles[0];
 
   const [nav, setNav] = useState<NavSection>("dashboard");
+  const [scraperSource, setScraperSource] = useState<ScraperSource>("all");
 
   useEffect(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
     if (
       tab === "dashboard" ||
       tab === "scraper" ||
@@ -174,6 +176,16 @@ export function ScraperConsole({
       tab === "settings"
     ) {
       setNav(tab);
+    }
+    const source = params.get("source");
+    if (
+      source === "all" ||
+      source === "youtube" ||
+      source === "google_search" ||
+      source === "instagram" ||
+      source === "google_maps"
+    ) {
+      setScraperSource(source);
     }
   }, []);
   const [selectedId, setSelectedId] = useState(defaultProfile?.niche_id ?? "custom");
@@ -555,6 +567,8 @@ export function ScraperConsole({
     <AppShell
       activeNav={nav}
       onSelectNav={setNav}
+      activeScraperSource={scraperSource}
+      onSelectScraperSource={setScraperSource}
       role={role}
       leadsCount={leads.length}
       runsCount={runs.length}
@@ -563,7 +577,15 @@ export function ScraperConsole({
           {nav === "dashboard"
             ? "Dashboard"
             : nav === "scraper"
-              ? "New Discovery Scrape"
+              ? scraperSource === "youtube"
+                ? "Scraper · YouTube"
+                : scraperSource === "google_search"
+                  ? "Scraper · Google Search"
+                  : scraperSource === "instagram"
+                    ? "Scraper · Instagram"
+                    : scraperSource === "google_maps"
+                      ? "Scraper · Google Maps"
+                      : "New Discovery Scrape"
               : nav === "leads"
                 ? "Leads CRM"
                 : nav === "history"
@@ -680,11 +702,25 @@ export function ScraperConsole({
                 </Card>
 
                 <div className="grid gap-3">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-                    Data Sources (Enable to configure)
+                  <div className="flex items-center justify-between px-1">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Data Sources {scraperSource === "all" ? "(Enable to configure)" : ""}
+                    </div>
+                    {scraperSource !== "all" && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setScraperSource("all")}
+                      >
+                        Show All Sources
+                      </Button>
+                    )}
                   </div>
 
                   {/* YouTube */}
+                  {(scraperSource === "all" || scraperSource === "youtube") && (
                   <Card className={`p-4 gap-4 transition-colors ${profile.platforms.youtube ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -742,8 +778,10 @@ export function ScraperConsole({
                       </>
                     )}
                   </Card>
+                  )}
 
                   {/* Google Search */}
+                  {(scraperSource === "all" || scraperSource === "google_search") && (
                   <Card className={`p-4 gap-3 transition-colors ${profile.platforms.google_search ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -770,9 +808,11 @@ export function ScraperConsole({
                       </div>
                     )}
                   </Card>
+                  )}
 
                   {/* Instagram */}
-                  <Card className="p-4 gap-4">
+                  {(scraperSource === "all" || scraperSource === "instagram") && (
+                  <Card className={`p-4 gap-4 transition-colors ${profile.platforms.ig_hashtag ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="flex size-9 items-center justify-center rounded-lg bg-pink-500/10 text-pink-500">
@@ -832,8 +872,10 @@ export function ScraperConsole({
                       </>
                     )}
                   </Card>
+                  )}
 
                   {/* Google Maps */}
+                  {(scraperSource === "all" || scraperSource === "google_maps") && (
                   <Card className={`p-4 transition-colors ${profile.platforms.google_maps ? "border-primary/40 bg-primary/[0.02]" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -855,6 +897,7 @@ export function ScraperConsole({
                       />
                     </div>
                   </Card>
+                  )}
                 </div>
               </div>
 
