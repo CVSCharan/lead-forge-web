@@ -596,7 +596,7 @@ export function ScraperConsole({
               : nav === "leads"
                 ? "Leads CRM"
                 : nav === "history"
-                  ? "Run History"
+                  ? "Previous Searches"
                   : nav === "users"
                     ? "Team & Users"
                     : nav === "profile"
@@ -655,22 +655,24 @@ export function ScraperConsole({
                   <CardHeader className="flex-row flex-wrap items-start justify-between gap-4">
                     <div>
                       <CardTitle className="text-base">Who &amp; Where</CardTitle>
-                      <CardDescription>Pick a template or enter any business type and city.</CardDescription>
+                      <CardDescription>Enter any business type &amp; city, or load a previous search.</CardDescription>
                     </div>
-                    <div className="w-full sm:w-56">
-                      <Select value={selectedId} onValueChange={handlePresetChange}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Choose template" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {initialProfiles.map((p) => (
-                            <SelectItem key={p.niche_id} value={p.niche_id}>
-                              {p.display_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    {initialProfiles.length > 0 && (
+                      <div className="w-full sm:w-56">
+                        <Select value={selectedId} onValueChange={handlePresetChange}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Load previous search" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {initialProfiles.map((p) => (
+                              <SelectItem key={p.niche_id} value={p.niche_id}>
+                                {p.display_name} · {p.location.city}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                   </CardHeader>
                   <Separator />
                   <CardContent className="grid gap-4">
@@ -1515,21 +1517,21 @@ export function ScraperConsole({
             </div>
           )}
 
-          {/* 3. RUN HISTORY */}
+          {/* 3. PREVIOUS SEARCHES */}
           {nav === "history" && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Scrape Run History ({runs.length})</CardTitle>
+                <CardTitle className="text-base">Previous Searches ({runs.length})</CardTitle>
                 <CardDescription>
-                  Every dry-run and live scrape executed, with quota spent and direct lead filtering.
+                  Click any previous search to open its discovered results, or load its configuration to re-run.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {runs.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground space-y-3">
-                    <p className="font-semibold text-foreground">No scrape runs recorded yet</p>
+                    <p className="font-semibold text-foreground">No previous searches yet</p>
                     <Button type="button" size="sm" onClick={() => setNav("scraper")}>
-                      Run Your First Scrape
+                      Run Your First Search
                     </Button>
                   </div>
                 ) : (
@@ -1537,16 +1539,26 @@ export function ScraperConsole({
                     <TableHeader>
                       <TableRow>
                         <TableHead>Date</TableHead>
-                        <TableHead>Niche &amp; City</TableHead>
+                        <TableHead>Search &amp; Location</TableHead>
                         <TableHead>Mode</TableHead>
-                        <TableHead>Leads</TableHead>
+                        <TableHead>Results</TableHead>
                         <TableHead>Quota</TableHead>
-                        <TableHead>Actions</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {runs.map((run) => (
-                        <TableRow key={run.id}>
+                        <TableRow
+                          key={run.id}
+                          className={run.mode === "live" ? "cursor-pointer hover:bg-accent/40" : ""}
+                          onClick={() => {
+                            if (run.mode === "live") {
+                              setRunFilter(run.id);
+                              setPage(1);
+                              setNav("leads");
+                            }
+                          }}
+                        >
                           <TableCell className="font-mono text-xs text-muted-foreground">
                             {run.created_at.slice(0, 16).replace("T", " ")}
                           </TableCell>
@@ -1561,18 +1573,19 @@ export function ScraperConsole({
                           </TableCell>
                           <TableCell className="font-mono">{run.leads_found}</TableCell>
                           <TableCell className="font-mono">{run.quota_used}u</TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex gap-2">
                               {run.mode === "live" && (
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => {
                                     setRunFilter(run.id);
+                                    setPage(1);
                                     setNav("leads");
                                   }}
                                 >
-                                  View Leads
+                                  View Results
                                 </Button>
                               )}
                               <Button
@@ -1589,7 +1602,7 @@ export function ScraperConsole({
                                   setNav("scraper");
                                 }}
                               >
-                                Load Config
+                                Re-run
                               </Button>
                             </div>
                           </TableCell>

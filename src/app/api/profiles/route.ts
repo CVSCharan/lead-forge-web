@@ -1,21 +1,30 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
-import { DEFAULT_PROFILES } from "@/lib/default-profiles";
+import { getAllRuns } from "@/lib/storage";
 
 export async function GET() {
   try {
-    const examplesDir = path.resolve(process.cwd(), "..", "docs", "lead-forge", "schemas", "examples");
-    const files = await fs.readdir(examplesDir);
+    const runs = await getAllRuns();
+    const seen = new Set<string>();
     const profiles = [];
 
-    for (const file of files.filter((f) => f.endsWith(".json"))) {
-      const raw = await fs.readFile(path.join(examplesDir, file), "utf-8");
-      profiles.push(JSON.parse(raw));
+    for (const r of runs) {
+      if (!r.niche_id || seen.has(r.niche_id)) continue;
+      seen.add(r.niche_id);
+      profiles.push({
+        version: "1.0.0",
+        niche_id: r.niche_id,
+        display_name: r.display_name || r.niche_id,
+        location: { city: r.city || "", region: "", country: "India" },
+        keywords: Array.isArray(r.keywords) ? r.keywords : [],
+        platforms: r.platforms ?? { youtube: true },
+      });
     }
 
-    return NextResponse.json({ ok: true, profiles: profiles.length > 0 ? profiles : DEFAULT_PROFILES });
-  } catch {
-    return NextResponse.json({ ok: true, profiles: DEFAULT_PROFILES });
+    return NextResponse.json({ ok: true, profiles });
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: err instanceof Error ? err.message : "Failed to load previous searches." },
+      { status: 500 }
+    );
   }
 }
