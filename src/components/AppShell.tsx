@@ -4,6 +4,8 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   AtSign,
+  ChevronDown,
+  ChevronRight,
   Database,
   History,
   LayoutDashboard,
@@ -66,6 +68,11 @@ export function AppShell({
   const [isDark, setIsDark] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [scraperMenuOpen, setScraperMenuOpen] = useState(activeNav === "scraper");
+
+  useEffect(() => {
+    if (activeNav === "scraper") setScraperMenuOpen(true);
+  }, [activeNav]);
 
   useEffect(() => {
     const savedCollapsed = window.localStorage.getItem("lf_sidebar_collapsed");
@@ -174,10 +181,33 @@ export function AppShell({
           <Icon className={`size-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
           <span className="truncate">{item.label}</span>
         </span>
-        {item.badge && (
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {item.badge}
-          </Badge>
+        {item.id === "scraper" ? (
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={scraperMenuOpen ? "Collapse scraper sources" : "Expand scraper sources"}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setScraperMenuOpen((o) => !o);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                e.stopPropagation();
+                setScraperMenuOpen((o) => !o);
+              }
+            }}
+            className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            {scraperMenuOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+          </span>
+        ) : (
+          item.badge && (
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {item.badge}
+            </Badge>
+          )
         )}
       </>
     );
@@ -192,7 +222,10 @@ export function AppShell({
           className={collapsed ? "mx-auto size-10" : "justify-between font-medium"}
           onClick={() => {
             onSelectNav(item.id);
-            if (item.id === "scraper" && onSelectScraperSource) onSelectScraperSource("all");
+            if (item.id === "scraper") {
+              setScraperMenuOpen(true);
+              if (onSelectScraperSource) onSelectScraperSource("all");
+            }
             if (closeMobile) setMobileNavOpen(false);
           }}
           title={collapsed ? item.label : undefined}
@@ -258,7 +291,7 @@ export function AppShell({
                   {coreItems.map((item) => (
                     <div key={item.id} className="grid gap-1">
                       {renderNavButton(item, false, true)}
-                      {item.id === "scraper" && renderScraperSubItems(true)}
+                      {item.id === "scraper" && scraperMenuOpen && renderScraperSubItems(true)}
                     </div>
                   ))}
                 </nav>
@@ -328,7 +361,7 @@ export function AppShell({
               {coreItems.map((item) => (
                 <div key={item.id} className="grid gap-1">
                   {renderNavButton(item, sidebarCollapsed)}
-                  {!sidebarCollapsed && item.id === "scraper" && renderScraperSubItems()}
+                  {!sidebarCollapsed && item.id === "scraper" && scraperMenuOpen && renderScraperSubItems()}
                 </div>
               ))}
             </nav>

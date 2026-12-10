@@ -643,7 +643,7 @@ export function ScraperConsole({
           {/* 1. SCRAPER */}
           {nav === "scraper" && (
             <div className="grid gap-6 lg:grid-cols-12 items-start">
-              <div className="grid gap-5 lg:col-span-7">
+              <div className="flex flex-col gap-5 lg:col-span-7">
                 <Card>
                   <CardHeader className="flex-row flex-wrap items-start justify-between gap-4">
                     <div>
@@ -701,10 +701,10 @@ export function ScraperConsole({
                   </CardContent>
                 </Card>
 
-                <div className="grid gap-3">
+                <div className={`grid gap-3 ${scraperSource !== "all" ? "order-first" : ""}`}>
                   <div className="flex items-center justify-between px-1">
                     <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Data Sources {scraperSource === "all" ? "(Enable to configure)" : ""}
+                      {scraperSource === "all" ? "Data Sources (Enable to configure)" : "Focused Source Configuration"}
                     </div>
                     {scraperSource !== "all" && (
                       <Button
