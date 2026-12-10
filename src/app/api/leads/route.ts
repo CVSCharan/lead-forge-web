@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
-import { type ClientDetails, getAllLeads, type LeadStatus, queryLeads, updateLeadRecord } from "@/lib/storage";
+import {
+  type ClientDetails,
+  createLeadRecord,
+  getAllLeads,
+  type LeadStatus,
+  queryLeads,
+  updateLeadRecord,
+} from "@/lib/storage";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -80,5 +87,40 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, lead: updated });
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid update payload." }, { status: 400 });
+  }
+}
+
+export async function POST(req: Request) {
+  const role = await getCurrentRole();
+  if (role !== "admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden: Admin role required to add leads." }, { status: 403 });
+  }
+  try {
+    const body = (await req.json()) as {
+      band_name?: string;
+      city?: string;
+      niche_id?: string;
+      email?: string;
+      whatsapp?: string;
+      ig_handle?: string;
+      website_url?: string;
+      notes?: string;
+    };
+    if (!body.band_name?.trim()) {
+      return NextResponse.json({ ok: false, error: "Lead name is required." }, { status: 400 });
+    }
+    const lead = await createLeadRecord({
+      band_name: body.band_name,
+      city: body.city,
+      niche_id: body.niche_id,
+      email: body.email,
+      whatsapp: body.whatsapp,
+      ig_handle: body.ig_handle,
+      website_url: body.website_url,
+      notes: body.notes,
+    });
+    return NextResponse.json({ ok: true, lead });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Could not create lead." }, { status: 400 });
   }
 }

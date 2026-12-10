@@ -5,6 +5,14 @@ import { CheckCircle2, Loader2, Lock, Plus, RefreshCw, ShieldCheck, Trash2, User
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,6 +35,7 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"admin" | "demo">("admin");
+  const [confirmDelete, setConfirmDelete] = useState<ManagedUser | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   async function fetchUsers() {
@@ -267,7 +276,7 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
                           size="icon"
                           className="size-8 text-muted-foreground hover:text-destructive"
                           disabled={isSeed}
-                          onClick={() => handleDelete(u.id, u.email)}
+                          onClick={() => setConfirmDelete(u)}
                           title={isSeed ? "System seed account" : `Remove ${u.email}`}
                         >
                           <Trash2 className="size-3.5" />
@@ -281,6 +290,35 @@ export function TeamManagement({ isDemo }: { isDemo: boolean }) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(confirmDelete)} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Remove Team Member</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove <strong>{confirmDelete?.email}</strong>? This revokes their access in
+              Supabase Auth and <code>user_profiles</code>.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => setConfirmDelete(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                if (!confirmDelete) return;
+                const target = confirmDelete;
+                setConfirmDelete(null);
+                await handleDelete(target.id, target.email);
+              }}
+            >
+              Remove User
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

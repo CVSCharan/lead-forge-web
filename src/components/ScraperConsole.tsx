@@ -262,6 +262,50 @@ export function ScraperConsole({
   const [dateTo, setDateTo] = useState("");
   const PAGE_SIZE = 24;
 
+  // Manual "+ Add Lead" Dialog state
+  const [addLeadOpen, setAddLeadOpen] = useState(false);
+  const [newLeadName, setNewLeadName] = useState("");
+  const [newLeadCity, setNewLeadCity] = useState("");
+  const [newLeadEmail, setNewLeadEmail] = useState("");
+  const [newLeadWa, setNewLeadWa] = useState("");
+  const [newLeadIg, setNewLeadIg] = useState("");
+  const [newLeadSite, setNewLeadSite] = useState("");
+  const [addingLead, setAddingLead] = useState(false);
+
+  async function handleAddManualLead(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newLeadName.trim()) return;
+    setAddingLead(true);
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          band_name: newLeadName,
+          city: newLeadCity || profile.location.city,
+          niche_id: profile.niche_id,
+          email: newLeadEmail,
+          whatsapp: newLeadWa,
+          ig_handle: newLeadIg,
+          website_url: newLeadSite,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; lead?: StoredLead };
+      if (res.ok && data.ok && data.lead) {
+        setLeads((prev) => [data.lead!, ...prev]);
+        setNewLeadName("");
+        setNewLeadCity("");
+        setNewLeadEmail("");
+        setNewLeadWa("");
+        setNewLeadIg("");
+        setNewLeadSite("");
+        setAddLeadOpen(false);
+      }
+    } finally {
+      setAddingLead(false);
+    }
+  }
+
   // Lead Details Dialog state
   const [activeLead, setActiveLead] = useState<StoredLead | null>(null);
   const [editStatus, setEditStatus] = useState<LeadStatus>("not_converted");
@@ -1349,6 +1393,90 @@ export function ScraperConsole({
                   )}
 
                   <div className="ml-auto flex items-center gap-2">
+                    {!isDemo && (
+                      <Dialog open={addLeadOpen} onOpenChange={setAddLeadOpen}>
+                        <DialogTrigger asChild>
+                          <Button size="sm" className="h-9">
+                            <Plus className="size-3.5" />
+                            Add Lead
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-w-md">
+                          <DialogHeader>
+                            <DialogTitle>Add Lead Manually</DialogTitle>
+                            <DialogDescription>
+                              Save a referral or Instagram prospect directly into your Lead Forge CRM.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <form onSubmit={handleAddManualLead} className="grid gap-3 pt-1">
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="manual-name">Business / Band Name *</Label>
+                              <Input
+                                id="manual-name"
+                                required
+                                placeholder="e.g. Deccan Echo"
+                                value={newLeadName}
+                                onChange={(e) => setNewLeadName(e.target.value)}
+                              />
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="grid gap-1.5">
+                                <Label htmlFor="manual-city">City</Label>
+                                <Input
+                                  id="manual-city"
+                                  placeholder="Hyderabad"
+                                  value={newLeadCity}
+                                  onChange={(e) => setNewLeadCity(e.target.value)}
+                                />
+                              </div>
+                              <div className="grid gap-1.5">
+                                <Label htmlFor="manual-ig">Instagram Handle</Label>
+                                <Input
+                                  id="manual-ig"
+                                  placeholder="deccanecho"
+                                  value={newLeadIg}
+                                  onChange={(e) => setNewLeadIg(e.target.value)}
+                                />
+                              </div>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="grid gap-1.5">
+                                <Label htmlFor="manual-email">Email</Label>
+                                <Input
+                                  id="manual-email"
+                                  type="email"
+                                  placeholder="hello@band.in"
+                                  value={newLeadEmail}
+                                  onChange={(e) => setNewLeadEmail(e.target.value)}
+                                />
+                              </div>
+                              <div className="grid gap-1.5">
+                                <Label htmlFor="manual-wa">WhatsApp</Label>
+                                <Input
+                                  id="manual-wa"
+                                  placeholder="+919876543210"
+                                  value={newLeadWa}
+                                  onChange={(e) => setNewLeadWa(e.target.value)}
+                                />
+                              </div>
+                            </div>
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="manual-site">Website / Link-in-Bio URL</Label>
+                              <Input
+                                id="manual-site"
+                                placeholder="https://..."
+                                value={newLeadSite}
+                                onChange={(e) => setNewLeadSite(e.target.value)}
+                              />
+                            </div>
+                            <Button type="submit" disabled={addingLead} className="w-full mt-1">
+                              {addingLead ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                              Save Lead
+                            </Button>
+                          </form>
+                        </DialogContent>
+                      </Dialog>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"

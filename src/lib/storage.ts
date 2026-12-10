@@ -537,3 +537,87 @@ export async function updateLeadRecord(
   }
   return current;
 }
+
+export async function createLeadRecord(input: {
+  band_name: string;
+  city?: string;
+  niche_id?: string;
+  email?: string;
+  whatsapp?: string;
+  ig_handle?: string;
+  website_url?: string;
+  notes?: string;
+}): Promise<StoredLead> {
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const nicheId = (input.niche_id || "manual").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "manual";
+  const websiteUrl = (input.website_url || "").trim();
+  const hasSite = Boolean(websiteUrl);
+
+  const created: StoredLead = {
+    id,
+    run_id: "",
+    niche_id: nicheId,
+    city: (input.city || "").trim(),
+    band_name: input.band_name.trim(),
+    ig_handle: (input.ig_handle || "").trim().replace(/^@/, ""),
+    email: (input.email || "").trim().toLowerCase(),
+    whatsapp: (input.whatsapp || "").trim(),
+    yt_subs: 0,
+    has_link_in_bio: !hasSite,
+    website_url: websiteUrl,
+    website_status: hasSite ? "needs_improvement" : "none",
+    pitch_angle: hasSite ? "upgrade_site" : "new_site",
+    fired_signals: ["manual_entry"],
+    qualification_score: input.email || input.whatsapp ? 65 : 40,
+    youtube_channel_id: "",
+    source: "manual",
+    status: "not_converted",
+    follow_up_date: "",
+    notes: (input.notes || "").trim(),
+    client_details: {},
+    activity_log: [
+      {
+        id: crypto.randomUUID(),
+        action: "created",
+        summary: "Added manually via Leads CRM",
+        created_at: now,
+      },
+    ],
+    created_at: now,
+    updated_at: now,
+  };
+
+  const leads = await getAllLeads();
+  leads.unshift(created);
+  await writeJson(LEADS_FILE, leads);
+
+  const sb = await getSupabaseConfig();
+  if (sb) {
+    await sbFetch(sb, "leads", {
+      method: "POST",
+      body: JSON.stringify({
+        id: created.id,
+        slug: `${nicheId}-${created.band_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${id.slice(0, 6)}`,
+        niche_id: created.niche_id,
+        niche_profile_version: "1.0.0",
+        source_platform: "manual",
+        source_query: "manual",
+        name: created.band_name,
+        instagram_handle: created.ig_handle || null,
+        email: created.email || null,
+        whatsapp: created.whatsapp || null,
+        has_custom_website: !created.has_link_in_bio,
+        website_url: created.website_url || null,
+        website_status: created.website_status || null,
+        pitch_angle: created.pitch_angle || null,
+        fired_signals: created.fired_signals ?? [],
+        qualification_score: created.qualification_score,
+        status: created.status,
+        notes: created.notes || null,
+      }),
+    });
+  }
+
+  return created;
+}
