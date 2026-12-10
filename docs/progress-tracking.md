@@ -16,8 +16,9 @@
 - [x] Add Vercel-ready build/postinstall scripts (`rm -rf .next && next build`, `prisma generate`) and hosted `/api/scrape` fallback
 - [x] Full-stack audit passed: `tsc --noEmit` (0 errors), `npm run build` (25 routes), and live Admin/Demo RBAC smoke tests on `http://127.0.0.1:3001`
 
+- [x] Fix `prisma/seed.mjs` IPv4 Supabase REST fallback (`npm run db:seed` verified) and add `node --test` unit tests (`npm test`)
+
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
 - [ ] Wire live `N8N_PITCH_WEBHOOK_URL` / `N8N_SCRAPE_WEBHOOK_URL` / `N8N_BOOKING_WEBHOOK_URL` and Cloudflare Turnstile keys
 - [ ] Deploy `lead-forge-web` to Cloudflare Pages / Vercel
-- [ ] Add automated unit/integration test suite (`vitest`)
