@@ -248,6 +248,26 @@ export function SettingsView({
   onComplianceChange,
 }: SettingsViewProps) {
   const [activeId, setActiveId] = useState<IntegrationId | null>(null);
+  const [testingAlert, setTestingAlert] = useState(false);
+  const [alertFeedback, setAlertFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function handleSendTestAlert() {
+    setTestingAlert(true);
+    setAlertFeedback(null);
+    try {
+      const res = await fetch("/api/alerts/test", { method: "POST" });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok && data.ok) {
+        setAlertFeedback({ ok: true, text: "Test alert dispatched to all configured Telegram chat IDs." });
+      } else {
+        setAlertFeedback({ ok: false, text: data.error || "Failed to send test alert." });
+      }
+    } catch {
+      setAlertFeedback({ ok: false, text: "Network error sending test alert." });
+    } finally {
+      setTestingAlert(false);
+    }
+  }
 
   const integrations: {
     id: IntegrationId;
@@ -421,7 +441,15 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      <Dialog open={Boolean(activeIntegration)} onOpenChange={(open) => !open && setActiveId(null)}>
+      <Dialog
+        open={Boolean(activeIntegration)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveId(null);
+            setAlertFeedback(null);
+          }
+        }}
+      >
         {activeIntegration && (
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -461,9 +489,41 @@ export function SettingsView({
                   security. Restart the server after updating <code className="font-mono">.env</code>.
                 </p>
               )}
+              {activeIntegration.id === "telegram" && (
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={testingAlert}
+                    onClick={() => void handleSendTestAlert()}
+                    className="w-full"
+                  >
+                    {testingAlert ? <Loader2 className="size-3.5 animate-spin" /> : <Bell className="size-3.5" />}
+                    Send Test Alert
+                  </Button>
+                  {alertFeedback && (
+                    <p
+                      className={`rounded-lg border px-3 py-2 text-xs ${
+                        alertFeedback.ok
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "border-destructive/40 bg-destructive/10 text-destructive"
+                      }`}
+                    >
+                      {alertFeedback.text}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             <DialogFooter>
-              <Button type="button" onClick={() => setActiveId(null)}>
+              <Button
+                type="button"
+                onClick={() => {
+                  setActiveId(null);
+                  setAlertFeedback(null);
+                }}
+              >
                 Done
               </Button>
             </DialogFooter>

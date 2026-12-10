@@ -38,6 +38,7 @@ import {
 import { AppShell, type NavSection, type ScraperSource } from "@/components/AppShell";
 import { AuditLogsView } from "@/components/AuditLogsView";
 import { DashboardView } from "@/components/DashboardView";
+import { ExportDialog } from "@/components/ExportDialog";
 import { HistoryView } from "@/components/HistoryView";
 import { ProfileView, SettingsView } from "@/components/ProfileAndSettings";
 import { TeamManagement } from "@/components/TeamManagement";
@@ -142,16 +143,6 @@ function formatStatusLabel(status: LeadStatus): string {
     case "archived":
       return "Archived";
   }
-}
-
-function downloadBlob(filename: string, content: string, mime: string) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function ScraperConsole({
@@ -561,59 +552,6 @@ export function ScraperConsole({
     () => filteredLeads.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filteredLeads, safePage]
   );
-
-  function exportCsv() {
-    const headers = [
-      "band_name",
-      "status",
-      "qualification_score",
-      "ig_handle",
-      "email",
-      "whatsapp",
-      "yt_subs",
-      "has_link_in_bio",
-      "city",
-      "niche_id",
-      "follow_up_date",
-      "notes",
-      "custom_domain",
-      "created_at",
-    ];
-    const esc = (v: unknown) => {
-      const s = String(v ?? "");
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const rows = filteredLeads.map((l) =>
-      [
-        l.band_name,
-        l.status,
-        l.qualification_score,
-        l.ig_handle,
-        l.email,
-        l.whatsapp,
-        l.yt_subs,
-        l.has_link_in_bio,
-        l.city,
-        l.niche_id,
-        l.follow_up_date,
-        l.notes,
-        l.client_details?.custom_domain ?? "",
-        l.created_at,
-      ]
-        .map(esc)
-        .join(",")
-    );
-    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-    downloadBlob(`lead-forge-export-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8;");
-  }
-
-  function exportJson() {
-    downloadBlob(
-      `lead-forge-export-${new Date().toISOString().slice(0, 10)}.json`,
-      JSON.stringify(filteredLeads, null, 2),
-      "application/json"
-    );
-  }
 
   const reachableCount = useMemo(
     () => leads.filter((l) => l.email || l.whatsapp || l.ig_handle).length,
@@ -1485,26 +1423,7 @@ export function ScraperConsole({
                         </DialogContent>
                       </Dialog>
                     )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9"
-                      disabled={filteredLeads.length === 0 || isDemo}
-                      onClick={exportCsv}
-                    >
-                      <Download className="size-3.5" />
-                      CSV
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9"
-                      disabled={filteredLeads.length === 0 || isDemo}
-                      onClick={exportJson}
-                    >
-                      <FileJson className="size-3.5" />
-                      JSON
-                    </Button>
+                    <ExportDialog leads={filteredLeads} isDemo={isDemo} />
                   </div>
                 </div>
               </Card>

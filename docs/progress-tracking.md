@@ -22,6 +22,7 @@
 - [x] Rename `Previous Searches` → `History` with Run Cards + Details Modal (`HistoryView.tsx`) and add Pitch Payload Preview Modal in `LeadDetailView.tsx`
 - [x] Make `src/lib/audit.ts` Vercel-ready (Supabase REST `audit_logs` + `/tmp` fallback), add `AuditLog` to `prisma/schema.prisma`, add `vercel.json`, and update `README.md` + `docs/context-retrieval.md` for Vercel split deployment
 - [x] Redesign `BrandLogo.tsx` & `icon.svg` favicon (obsidian prism + star spark) and add layout-matched `Skeleton` loaders (`src/components/ui/skeleton.tsx`, `app/loading.tsx`, `app/leads/[id]/loading.tsx`, `TeamManagement.tsx`, `AuditLogsView.tsx`)
+- [x] Upgrade Telegram alerts to HTML templates with multi-recipient support + `Send Test Alert` (`/api/alerts/test`), and build **Export Studio Modal** (`ExportDialog.tsx`, `src/lib/export.ts`) with presets, column toggles, live preview, clipboard copy, formula-injection guard, and audit logging
 
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
