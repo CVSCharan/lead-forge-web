@@ -27,3 +27,10 @@ Next.js 15 App Router frontend serving:
 ## Run & Deploy
 - Local dev / prod on macOS: `npm run build && NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem PORT=3001 npm run start`.
 - Vercel / Cloudflare Pages ready (`build`: `rm -rf .next && next build`, `postinstall`: `prisma generate`). See [deployment-checklist.md](./deployment-checklist.md).
+
+## Recommended Production Stack (Split Architecture)
+| Component | Recommended Host | Cost | Notes |
+| :--- | :--- | :--- | :--- |
+| **`lead-forge-web`** | **Vercel Hobby** | **\$0/mo** | Next.js 15 app (`vercel.json` + `postinstall: prisma generate`). Add env vars in Vercel Project Settings. |
+| **Postgres & Auth** | **Supabase** | **\$0/mo** | Shared DB (`leads`, `scrape_runs`, `user_profiles`, `audit_logs`) + JWKS JWT Auth. Add `https://<vercel-domain>/reset-password` to Redirect URLs. |
+| **`n8n` + `lead-forge-engine`** | **Oracle Cloud Always Free ARM VM** *(or **Hetzner CX22 / Railway**)* | **\$0/mo** *(or ~\$4–\$5/mo)* | Co-host `n8n` + Python `lead-forge-engine` in Docker Compose with Caddy HTTPS. Vercel calls `N8N_SCRAPE_WEBHOOK_URL` and `N8N_PITCH_WEBHOOK_URL`. |

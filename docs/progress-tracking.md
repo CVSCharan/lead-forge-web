@@ -25,4 +25,4 @@
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
 - [ ] Wire live `N8N_PITCH_WEBHOOK_URL` / `N8N_SCRAPE_WEBHOOK_URL` / `N8N_BOOKING_WEBHOOK_URL` and Cloudflare Turnstile keys
-- [ ] Deploy `lead-forge-web` to Cloudflare Pages / Vercel
+- [ ] Deploy `lead-forge-web` to Vercel Hobby (\$0/mo) and co-host `n8n` + `lead-forge-engine` on Oracle Always Free VM (\$0/mo) or Hetzner/Railway (~\$4–\$5/mo)
