@@ -57,6 +57,39 @@ export async function POST(req: Request) {
     const venvPython = path.join(engineDir, ".venv", "bin", "python");
     const outCsvPath = path.join(engineDir, "leads.csv");
 
+    const hasLocalEngine = await fs
+      .access(scriptPath)
+      .then(() => true)
+      .catch(() => false);
+
+    if (!hasLocalEngine) {
+      const scrapeWebhook = process.env.N8N_SCRAPE_WEBHOOK_URL?.trim();
+      if (scrapeWebhook) {
+        const upstream = await fetch(scrapeWebhook, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ run_id: runId, profile: body.profile, dryRun: Boolean(body.dryRun) }),
+        });
+        if (!upstream.ok) {
+          return NextResponse.json({ ok: false, error: "Upstream n8n scrape webhook failed." }, { status: 502 });
+        }
+        return NextResponse.json({
+          ok: true,
+          mode: "n8n",
+          run_id: runId,
+          logs: "Dispatched discovery job to N8N_SCRAPE_WEBHOOK_URL.",
+        });
+      }
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Hosted mode: Python engine is local-only. Configure N8N_SCRAPE_WEBHOOK_URL or run lead-forge-engine locally.",
+        },
+        { status: 501 }
+      );
+    }
+
     let pythonBin = "python3";
     try {
       await fs.access(venvPython);

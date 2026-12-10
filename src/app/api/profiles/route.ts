@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { DEFAULT_PROFILES } from "@/lib/default-profiles";
 
 export async function GET() {
   try {
@@ -13,11 +14,8 @@ export async function GET() {
       profiles.push(JSON.parse(raw));
     }
 
-    return NextResponse.json({ ok: true, profiles });
-  } catch (err) {
-    return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Failed to load niche profiles." },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: true, profiles: profiles.length > 0 ? profiles : DEFAULT_PROFILES });
+  } catch {
+    return NextResponse.json({ ok: true, profiles: DEFAULT_PROFILES });
   }
 }

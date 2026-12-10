@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p ${PORT:-3000}",
-    "build": "next build",
+    "build": "rm -rf .next && next build",
     "start": "next start -p ${PORT:-3000}",
     "lint": "next lint",
+    "postinstall": "prisma generate",
     "prepare": "husky",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

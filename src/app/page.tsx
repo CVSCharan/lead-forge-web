@@ -3,6 +3,7 @@ import path from "node:path";
 import { type NicheProfile, ScraperConsole } from "@/components/ScraperConsole";
 import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
 import { listAllBrandKits } from "@/lib/brandkits";
+import { DEFAULT_PROFILES } from "@/lib/default-profiles";
 import { getEnvStatus } from "@/lib/env";
 import { getAllLeads, getAllRuns } from "@/lib/storage";
 
@@ -17,9 +18,9 @@ async function loadInitialProfiles(): Promise<NicheProfile[]> {
       const raw = await fs.readFile(path.join(dir, file), "utf-8");
       profiles.push(JSON.parse(raw) as NicheProfile);
     }
-    return profiles;
+    return profiles.length > 0 ? profiles : DEFAULT_PROFILES;
   } catch {
-    return [];
+    return DEFAULT_PROFILES;
   }
 }
 
