@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { getCurrentRole } from "@/lib/auth";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
+import { getCurrentRole, getCurrentSessionEmail } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getLeadById, updateLeadRecord } from "@/lib/storage";
 
@@ -51,6 +53,7 @@ export async function POST(req: Request) {
       custom_note: body.custom_note || "",
     };
 
+    const actor = (await getCurrentSessionEmail()) || "admin";
     const webhookUrl = process.env.N8N_PITCH_WEBHOOK_URL?.trim();
     if (webhookUrl) {
       const upstream = await fetch(webhookUrl, {
@@ -59,13 +62,39 @@ export async function POST(req: Request) {
         body: JSON.stringify(payload),
       });
       if (!upstream.ok) {
+        await logAuditEvent({
+          event: "lead.pitch_failed",
+          actor,
+          severity: "error",
+          summary: `n8n pitch webhook failed for ${lead.band_name} (${upstream.status})`,
+        });
         return NextResponse.json({ ok: false, error: "Upstream n8n pitch webhook failed." }, { status: 502 });
       }
       if (lead.status === "not_converted") {
         await updateLeadRecord(lead.id, { status: "contacted" });
       }
+      await Promise.all([
+        logAuditEvent({
+          event: "lead.pitch_dispatched",
+          actor,
+          severity: "info",
+          summary: `Dispatched n8n pitch for ${lead.band_name} (${payload.pitch_angle})`,
+        }),
+        sendTelegramAlert("Lead Pitch Dispatched", [
+          `Lead: ${lead.band_name}`,
+          `Angle: ${payload.pitch_angle}`,
+          `Score: ${lead.qualification_score}`,
+        ]),
+      ]);
       return NextResponse.json({ ok: true, mode: "n8n", lead_id: lead.id });
     }
+
+    await logAuditEvent({
+      event: "lead.pitch_previewed",
+      actor,
+      severity: "info",
+      summary: `Previewed pitch payload for ${lead.band_name} (N8N_PITCH_WEBHOOK_URL unset)`,
+    });
 
     return NextResponse.json({
       ok: true,

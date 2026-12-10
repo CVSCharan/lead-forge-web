@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
 import { isAuthorizedAdminEmail, isHttpsRequest, setAuthCookies, verifySupabaseJwt } from "@/lib/jwt";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
@@ -61,6 +63,12 @@ export async function POST(req: Request) {
       msg?: string;
     };
     if (!authRes.ok || !data.access_token) {
+      await logAuditEvent({
+        event: "auth.login_failed",
+        actor: email,
+        severity: "warn",
+        summary: `Failed login attempt from ${ip}: ${data.error_description || data.msg || "Invalid credentials"}`,
+      });
       return NextResponse.json(
         { ok: false, error: data.error_description || data.msg || "Invalid email or password." },
         { status: 401 }
@@ -73,10 +81,27 @@ export async function POST(req: Request) {
     }
 
     if (!(await isAuthorizedAdminEmail(verified.email || email))) {
+      await logAuditEvent({
+        event: "auth.login_forbidden",
+        actor: verified.email || email,
+        severity: "warn",
+        summary: `Unauthorized admin login attempt from ${ip}`,
+      });
       return NextResponse.json({ ok: false, error: "Forbidden: email is not an authorized Admin." }, { status: 403 });
     }
 
-    const res = NextResponse.json({ ok: true, role: "admin", email: verified.email || email });
+    const adminEmail = verified.email || email;
+    await Promise.all([
+      logAuditEvent({
+        event: "auth.login_success",
+        actor: adminEmail,
+        severity: "info",
+        summary: `Admin signed in from ${ip}`,
+      }),
+      sendTelegramAlert("Admin Login", [`User: ${adminEmail}`, `IP: ${ip}`]),
+    ]);
+
+    const res = NextResponse.json({ ok: true, role: "admin", email: adminEmail });
     setAuthCookies(res, {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,

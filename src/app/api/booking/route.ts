@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
@@ -37,10 +39,42 @@ export async function POST(req: Request) {
         body: JSON.stringify(body),
       });
       if (!upstream.ok) {
+        await logAuditEvent({
+          event: "booking.webhook_failed",
+          actor: body.inquirer_contact,
+          severity: "error",
+          summary: `Booking webhook failed for ${body.lead_slug} (${upstream.status})`,
+        });
         return NextResponse.json({ ok: false, error: "Upstream booking webhook failed." }, { status: 502 });
       }
+      await Promise.all([
+        logAuditEvent({
+          event: "booking.submitted",
+          actor: body.inquirer_contact,
+          severity: "info",
+          summary: `Booking inquiry for ${body.lead_slug} by ${body.inquirer_name}`,
+        }),
+        sendTelegramAlert("New Booking Inquiry", [
+          `Lead: ${body.lead_slug}`,
+          `From: ${body.inquirer_name} (${body.inquirer_contact})`,
+          `Mode: n8n`,
+        ]),
+      ]);
       return NextResponse.json({ ok: true, mode: "n8n" });
     }
+
+    await Promise.all([
+      logAuditEvent({
+        event: "booking.submitted",
+        actor: body.inquirer_contact,
+        severity: "info",
+        summary: `Demo booking inquiry for ${body.lead_slug} by ${body.inquirer_name}`,
+      }),
+      sendTelegramAlert("New Booking Inquiry (Demo)", [
+        `Lead: ${body.lead_slug}`,
+        `From: ${body.inquirer_name} (${body.inquirer_contact})`,
+      ]),
+    ]);
 
     return NextResponse.json({ ok: true, mode: "demo", submission_id: body.submission_id });
   } catch {

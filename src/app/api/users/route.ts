@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
 import { getCurrentRole, getCurrentSessionEmail } from "@/lib/auth";
 import { loadEngineDotEnv } from "@/lib/env";
 
@@ -135,6 +137,16 @@ export async function POST(req: Request) {
     }
 
     const saved = ((await profileRes.json()) as UserProfileRow[])[0];
+    const actor = (await getCurrentSessionEmail()) || "admin";
+    await Promise.all([
+      logAuditEvent({
+        event: "team.user_created",
+        actor,
+        severity: "info",
+        summary: `Created ${targetRole} user ${email}`,
+      }),
+      sendTelegramAlert("Team Member Added", [`Email: ${email}`, `Role: ${targetRole}`, `By: ${actor}`]),
+    ]);
     return NextResponse.json({
       ok: true,
       user: {
@@ -180,6 +192,13 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: false, error: "Failed to update user role." }, { status: 500 });
     }
     const rows = (await res.json()) as UserProfileRow[];
+    const actor = (await getCurrentSessionEmail()) || "admin";
+    await logAuditEvent({
+      event: "team.role_updated",
+      actor,
+      severity: "info",
+      summary: `Updated user ${rows[0]?.email || body.id} role to ${body.role}`,
+    });
     return NextResponse.json({ ok: true, user: rows[0] ?? null });
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid update payload." }, { status: 400 });
@@ -231,6 +250,19 @@ export async function DELETE(req: Request) {
     method: "DELETE",
     headers,
   });
+
+  await Promise.all([
+    logAuditEvent({
+      event: "team.user_deleted",
+      actor: currentEmail || "admin",
+      severity: "warn",
+      summary: `Deleted user ${targetEmail || id}`,
+    }),
+    sendTelegramAlert("Team Member Removed", [
+      `Target: ${targetEmail || id}`,
+      `By: ${currentEmail || "admin"}`,
+    ]),
+  ]);
 
   return NextResponse.json({ ok: true, id });
 }

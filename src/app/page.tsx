@@ -1,5 +1,5 @@
 import { type NicheProfile, ScraperConsole } from "@/components/ScraperConsole";
-import { getCurrentRole, maskLeadForDemo } from "@/lib/auth";
+import { getCurrentRole, getCurrentSessionEmail, maskLeadForDemo } from "@/lib/auth";
 import { listAllBrandKits } from "@/lib/brandkits";
 import { getEnvStatus } from "@/lib/env";
 import { getAllLeads, getAllRuns, type ScrapeRun } from "@/lib/storage";
@@ -48,12 +48,13 @@ function runsToProfiles(runs: ScrapeRun[]): NicheProfile[] {
 }
 
 export default async function HomePage() {
-  const [leads, runs, sampleKits, envStatus, role] = await Promise.all([
+  const [leads, runs, sampleKits, envStatus, role, sessionEmail] = await Promise.all([
     getAllLeads(),
     getAllRuns(),
     listAllBrandKits(),
     getEnvStatus(),
     getCurrentRole(),
+    getCurrentSessionEmail(),
   ]);
 
   const profiles = runsToProfiles(runs);
@@ -67,6 +68,7 @@ export default async function HomePage() {
       sampleKits={sampleKits}
       envStatus={envStatus}
       role={role}
+      sessionEmail={sessionEmail}
     />
   );
 }

@@ -17,6 +17,7 @@
 - [x] Full-stack audit passed: `tsc --noEmit` (0 errors), `npm run build` (25 routes), and live Admin/Demo RBAC smoke tests on `http://127.0.0.1:3001`
 
 - [x] Fix `prisma/seed.mjs` IPv4 Supabase REST fallback (`npm run db:seed` verified) and add `node --test` unit tests (`npm test`)
+- [x] Wire global Audit Logs (`src/lib/audit.ts`, `/api/audit-logs`, `AuditLogsView.tsx`), Telegram ops alerts (`src/lib/alerts.ts`), modal-based **Profile** & **Settings** (`ProfileAndSettings.tsx`), and nested lead error boundary (`src/app/leads/[id]/error.tsx`)
 
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments

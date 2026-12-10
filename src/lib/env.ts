@@ -9,6 +9,8 @@ export interface EnvStatus {
   supabase: boolean;
   n8n: boolean;
   auth: boolean;
+  turnstile?: boolean;
+  telegram?: boolean;
 }
 
 export async function loadEngineDotEnv(): Promise<Record<string, string>> {
@@ -48,7 +50,9 @@ export async function getEnvStatus(): Promise<EnvStatus> {
         has("SUPABASE_SECRET_KEY") ||
         has("SUPABASE_ANON_KEY") ||
         has("SUPABASE_SERVICE_ROLE_KEY")),
-    n8n: has("N8N_BOOKING_WEBHOOK_URL"),
+    n8n: has("N8N_BOOKING_WEBHOOK_URL") || has("N8N_PITCH_WEBHOOK_URL"),
     auth: has("ADMIN_EMAILS"),
+    turnstile: has("TURNSTILE_SECRET_KEY") && has("NEXT_PUBLIC_TURNSTILE_SITE_KEY"),
+    telegram: has("TELEGRAM_BOT_TOKEN") && has("TELEGRAM_CHAT_ID"),
   };
 }

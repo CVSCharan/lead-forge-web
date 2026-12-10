@@ -16,6 +16,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Settings,
   SlidersHorizontal,
@@ -31,7 +32,15 @@ import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { UserRole } from "@/lib/auth";
 
-export type NavSection = "dashboard" | "scraper" | "leads" | "history" | "users" | "profile" | "settings";
+export type NavSection =
+  | "dashboard"
+  | "scraper"
+  | "leads"
+  | "history"
+  | "users"
+  | "audit"
+  | "profile"
+  | "settings";
 export type ScraperSource = "all" | "youtube" | "google_search" | "instagram" | "google_maps";
 
 interface NavItem {
@@ -112,6 +121,7 @@ export function AppShell({
 
   const workspaceItems: NavItem[] = [
     { id: "users", label: "Team", icon: Users },
+    { id: "audit", label: "Audit Logs", icon: ScrollText },
     { id: "profile", label: "Profile", icon: User },
     { id: "settings", label: "Settings", icon: Settings },
   ];

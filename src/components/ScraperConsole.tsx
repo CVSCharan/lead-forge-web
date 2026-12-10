@@ -36,7 +36,9 @@ import {
   X,
 } from "lucide-react";
 import { AppShell, type NavSection, type ScraperSource } from "@/components/AppShell";
+import { AuditLogsView } from "@/components/AuditLogsView";
 import { DashboardView } from "@/components/DashboardView";
+import { ProfileView, SettingsView } from "@/components/ProfileAndSettings";
 import { TeamManagement } from "@/components/TeamManagement";
 import { useWorkspace } from "@/components/WorkspaceProvider";
 import { Badge } from "@/components/ui/badge";
@@ -114,6 +116,7 @@ interface ScraperConsoleProps {
   sampleKits?: BrandKit[];
   envStatus: EnvStatus;
   role: UserRole;
+  sessionEmail?: string | null;
 }
 
 function slugify(text: string): string {
@@ -156,6 +159,7 @@ export function ScraperConsole({
   initialRuns,
   envStatus,
   role,
+  sessionEmail = null,
 }: ScraperConsoleProps) {
   const isDemo = role === "demo";
   const defaultProfile =
@@ -175,6 +179,7 @@ export function ScraperConsole({
         tab === "leads" ||
         tab === "history" ||
         tab === "users" ||
+        tab === "audit" ||
         tab === "profile" ||
         tab === "settings"
       ) {
@@ -645,9 +650,11 @@ export function ScraperConsole({
                   ? "Previous Searches"
                   : nav === "users"
                     ? "Team & Users"
-                    : nav === "profile"
-                      ? "Account & Workspace"
-                      : "Settings & API Keys"}
+                    : nav === "audit"
+                      ? "Audit Logs"
+                      : nav === "profile"
+                        ? "Account & Workspace"
+                        : "Settings & Integrations"}
         </h1>
       }
       headerRight={
@@ -1748,183 +1755,39 @@ export function ScraperConsole({
           {/* 3B. TEAM & USERS */}
           {nav === "users" && <TeamManagement isDemo={isDemo} />}
 
+          {/* 3C. AUDIT LOGS */}
+          {nav === "audit" && <AuditLogsView isDemo={isDemo} />}
+
           {/* 4. PROFILE */}
           {nav === "profile" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Operator Profile</CardTitle>
-                  <CardDescription>Manage your workspace identity and hosted authentication.</CardDescription>
-                </CardHeader>
-                <Separator />
-                <CardContent className="grid gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-                      <User className="size-6" />
-                    </div>
-                    <div>
-                      <div className="font-semibold">{isDemo ? "Demo Viewer" : "Workspace Admin"}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {isDemo
-                          ? "Read-Only Access · Contact PII Masked"
-                          : "Full Access · JWKS JWT + Refresh Token Auth"}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-border bg-muted/50 p-4 text-xs text-muted-foreground space-y-2">
-                    <div className="flex items-center gap-2 font-medium text-foreground">
-                      <ShieldCheck className="size-4 text-emerald-500" />
-                      Hosted Auth Readiness (Supabase Auth)
-                    </div>
-                    <p>
-                      When deployed to Cloudflare Pages / Vercel, <code>middleware.ts</code> locks <code>/</code> and{" "}
-                      <code>/api/scrape</code> behind Google OAuth / Magic Link using your <code>ADMIN_EMAILS</code>{" "}
-                      allowlist.
-                    </p>
-                  </div>
-                  <Button asChild>
-                    <Link href="/login">
-                      <Lock className="size-4" />
-                      Open Login Screen (/login)
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Active Workspace Summary</CardTitle>
-                  <CardDescription>Current engine and view-layer configuration.</CardDescription>
-                </CardHeader>
-                <Separator />
-                <CardContent className="grid gap-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Engine Repo</span>
-                    <code className="font-mono text-xs">lead-forge-engine/</code>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Web Repo</span>
-                    <code className="font-mono text-xs">lead-forge-web/</code>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Compliance Mode</span>
-                    <Badge variant="outline">{profile.compliance?.mode ?? "personal_research"}</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Data Retention</span>
-                    <span className="font-mono">{profile.compliance?.data_retention_days ?? 90} days</span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <ProfileView
+              isDemo={isDemo}
+              sessionEmail={sessionEmail}
+              complianceMode={profile.compliance?.mode ?? "personal_research"}
+              dataRetentionDays={profile.compliance?.data_retention_days ?? 90}
+            />
           )}
 
           {/* 5. SETTINGS */}
           {nav === "settings" && (
-            <div className="grid gap-6 lg:grid-cols-12 items-start">
-              <Card className="lg:col-span-8">
-                <CardHeader>
-                  <CardTitle className="text-base">API Keys (Session / .env)</CardTitle>
-                  <CardDescription>
-                    Loaded automatically from <code>.env</code> when present. Never stored in plaintext DB.
-                  </CardDescription>
-                </CardHeader>
-                <Separator />
-                <CardContent className="grid gap-4 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label>YOUTUBE_API_KEY (10,000 units/day free)</Label>
-                      <Badge variant={envStatus.youtube || youtubeApiKey ? "emerald" : "outline"} className="text-[10px]">
-                        {envStatus.youtube ? "Configured in .env" : youtubeApiKey ? "Session Override" : "Missing"}
-                      </Badge>
-                    </div>
-                    <Input
-                      type="password"
-                      placeholder={envStatus.youtube ? "Loaded from .env (optional override)" : "AIza..."}
-                      value={youtubeApiKey}
-                      onChange={(e) => setYoutubeApiKey(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label>SERPAPI_API_KEY (250 searches/mo free)</Label>
-                      <Badge variant={envStatus.serpapi || serpApiKey ? "emerald" : "outline"} className="text-[10px]">
-                        {envStatus.serpapi ? "Configured in .env" : serpApiKey ? "Session Override" : "Missing"}
-                      </Badge>
-                    </div>
-                    <Input
-                      type="password"
-                      placeholder={envStatus.serpapi ? "Loaded from .env" : "SerpApi key..."}
-                      value={serpApiKey}
-                      onChange={(e) => setSerpApiKey(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label>APIFY_API_TOKEN (\$5/mo free credit)</Label>
-                      <Badge variant={envStatus.apify || apifyToken ? "emerald" : "outline"} className="text-[10px]">
-                        {envStatus.apify ? "Configured in .env" : apifyToken ? "Session Override" : "Missing"}
-                      </Badge>
-                    </div>
-                    <Input
-                      type="password"
-                      placeholder={envStatus.apify ? "Loaded from .env" : "apify_api_..."}
-                      value={apifyToken}
-                      onChange={(e) => setApifyToken(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label>GEMINI_API_KEY (Free tier in Google AI Studio)</Label>
-                      <Badge variant={envStatus.gemini || geminiKey ? "emerald" : "outline"} className="text-[10px]">
-                        {envStatus.gemini ? "Configured in .env" : geminiKey ? "Session Override" : "Missing"}
-                      </Badge>
-                    </div>
-                    <Input
-                      type="password"
-                      placeholder={envStatus.gemini ? "Loaded from .env" : "AIza..."}
-                      value={geminiKey}
-                      onChange={(e) => setGeminiKey(e.target.value)}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="lg:col-span-4">
-                <CardHeader>
-                  <CardTitle className="text-base">Appearance &amp; Compliance</CardTitle>
-                  <CardDescription>UI theme mode and data retention policy.</CardDescription>
-                </CardHeader>
-                <Separator />
-                <CardContent className="grid gap-5">
-                  <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
-                    Theme mode (Light / Dark) is controlled globally from the Top Navbar toggle and persisted across all
-                    workspace pages.
-                  </div>
-
-                  <div className="grid gap-2">
-                    <Label>Compliance Mode</Label>
-                    <Select
-                      value={profile.compliance?.mode ?? "personal_research"}
-                      onValueChange={(mode) =>
-                        setProfile({
-                          ...profile,
-                          compliance: { ...profile.compliance, mode },
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="personal_research">Personal Research (90-day retention)</SelectItem>
-                        <SelectItem value="commercial_product">Commercial Product (Requires lawful basis)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <SettingsView
+              envStatus={envStatus}
+              youtubeApiKey={youtubeApiKey}
+              setYoutubeApiKey={setYoutubeApiKey}
+              serpApiKey={serpApiKey}
+              setSerpApiKey={setSerpApiKey}
+              apifyToken={apifyToken}
+              setApifyToken={setApifyToken}
+              geminiKey={geminiKey}
+              setGeminiKey={setGeminiKey}
+              complianceMode={profile.compliance?.mode ?? "personal_research"}
+              onComplianceChange={(mode) =>
+                setProfile({
+                  ...profile,
+                  compliance: { ...profile.compliance, mode },
+                })
+              }
+            />
           )}
     </AppShell>
   );

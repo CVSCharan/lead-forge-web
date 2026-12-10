@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
-import { getCurrentRole } from "@/lib/auth";
+import { sendTelegramAlert } from "@/lib/alerts";
+import { logAuditEvent } from "@/lib/audit";
+import { getCurrentRole, getCurrentSessionEmail } from "@/lib/auth";
 import { parseCsv } from "@/lib/csv";
 import { loadEngineDotEnv } from "@/lib/env";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -153,6 +155,25 @@ export async function POST(req: Request) {
     });
 
     const runs = await getAllRuns();
+    const actor = (await getCurrentSessionEmail()) || role;
+    const modeLabel = body.dryRun ? "dry-run" : "live";
+    await Promise.all([
+      logAuditEvent({
+        event: "scrape.completed",
+        actor,
+        severity: "info",
+        summary: `${body.profile.display_name || "Custom Niche"} (${modeLabel}): ${csvRows.length} leads, ${quotaUsed} quota units`,
+      }),
+      ...(body.dryRun
+        ? []
+        : [
+            sendTelegramAlert("Scrape Run Completed", [
+              `Niche: ${body.profile.display_name || "Custom Niche"}`,
+              `Leads Found: ${csvRows.length}`,
+              `Quota Used: ${quotaUsed}`,
+            ]),
+          ]),
+    ]);
 
     return NextResponse.json({
       ok: true,
@@ -165,10 +186,20 @@ export async function POST(req: Request) {
     });
   } catch (err: unknown) {
     const e = err as { stdout?: string; stderr?: string; message?: string };
+    const errMsg = e.stderr || e.message || "Scraper execution failed.";
+    await Promise.all([
+      logAuditEvent({
+        event: "scrape.failed",
+        actor: "system",
+        severity: "error",
+        summary: errMsg.slice(0, 220),
+      }),
+      sendTelegramAlert("Scrape Run Failed", [errMsg.slice(0, 300)]),
+    ]);
     return NextResponse.json(
       {
         ok: false,
-        error: e.stderr || e.message || "Scraper execution failed.",
+        error: errMsg,
         stdout: e.stdout ?? "",
         stderr: e.stderr ?? "",
       },
