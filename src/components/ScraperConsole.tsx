@@ -19,6 +19,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  LogIn,
   Mail,
   MapPin,
   MessageCircle,
@@ -1002,6 +1003,24 @@ export function ScraperConsole({
           {/* 2. LEADS CRM (COMPACT TOOLBAR + CLEAN CLICKABLE CARDS + PAGINATION) */}
           {nav === "leads" && (
             <div className="space-y-4">
+              {isDemo && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200">
+                    <Lock className="size-3.5 shrink-0 text-amber-400" />
+                    <span>
+                      <strong>Demo Mode:</strong> Contact emails and WhatsApp numbers are masked (e.g.{" "}
+                      <code>a***@domain.com</code>). Sign in as Admin to view full contacts, edit leads, and export.
+                    </span>
+                  </div>
+                  <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                    <Link href="/login">
+                      <LogIn className="size-3" />
+                      Sign In as Admin
+                    </Link>
+                  </Button>
+                </div>
+              )}
+
               {/* Compact Inline KPI Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-2.5">
