@@ -1,21 +1,23 @@
 # Progress Tracking — `lead-forge-web`
 
-**Status:** Core Platform, Enriched CRM, JWKS Auth & Team Management Live
-**Last Updated:** 2026-12-10
+**Status:** Core Platform, Executive Dashboard, Global State & Auth Live
+**Last Updated:** 2026-12-11
 
 ## Completed
 - [x] Scaffold Next.js 15 App Router project (`lead-forge-web`) with Prisma v7 (`prisma/schema.prisma`, `prisma.config.ts`, `prisma/seed.mjs`) and security headers (`next.config.ts`)
-- [x] Build unified `AppShell` (`AppShell.tsx`) with AI-chatbot-style collapsible sidebar, mobile drawer, Top Navbar, right-edge viewport scrollbar, and global Light/Dark theme
-- [x] Build Scraper Console (`ScraperConsole.tsx`), checkbox-free paginated Leads Card Grid (`24/page`, sort, Filters dialog, CSV/JSON export), Run History, Profile, and 2-column Settings
+- [x] Build unified `AppShell` (`AppShell.tsx`) + `WorkspaceProvider` (`WorkspaceProvider.tsx`) global React Context for theme, collapsible sidebar, `>` / `v` **Scraper** platform accordion, sidebar badge counts, and persisted Leads filters
+- [x] Build executive **Dashboard** (`DashboardView.tsx`) as default landing page after login
+- [x] Build **Scraper** (`ScraperConsole.tsx` with focused `YouTube`, `Google Search`, `Instagram`, `Google Maps` views), checkbox-free paginated Leads Card Grid (`24/page`, sort, Filters dialog, CSV/JSON export), DB-backed **Previous Searches**, Profile, and 2-column Settings
 - [x] Add server-side pagination/filtering in `/api/leads` (`queryLeads`) and batch Supabase enrichment sync in `storage.ts`
 - [x] Build `/leads/[id]` (`LeadDetailView.tsx`) with in-page breadcrumbs, Website Audit findings, bio/top videos, CRM editor, and `/api/leads/pitch` n8n webhook trigger
-- [x] Implement JWKS JWT verification (`jose`, `src/lib/jwt.ts`), refresh token rotation (`/api/auth/refresh`), logout revocation (`/api/auth/logout`), password recovery (`/forgot-password`, `/reset-password`), and `admin` vs `demo` RBAC
+- [x] Implement JWKS JWT verification (`jose`, `src/lib/jwt.ts`), refresh token rotation (`/api/auth/refresh`), logout revocation (`/api/auth/logout`), password recovery (`/forgot-password`, `/reset-password`), `admin` vs `demo` RBAC, and seeded `admin@lead-forge.in`
 - [x] Build **Team & Users** management (`TeamManagement.tsx`, `/api/users`) synced with Supabase Auth Admin API + `user_profiles`
-- [x] Add custom SVG `BrandLogo` / favicon (`icon.svg`), `manifest.webmanifest`, `robots.txt`, `/api/health`, and RBAC-aware `not-found.tsx`, `error.tsx`, `global-error.tsx`, `loading.tsx`
-- [x] Verify `npm run build` (25 routes) and live UI/API flows in Chrome on `http://localhost:3001`
-- [x] Add **Cloudflare Turnstile** bot protection (`TurnstileWidget.tsx`, `src/lib/turnstile.ts`) on `/login`, `/forgot-password`, and `/api/booking`
+- [x] Add **Cloudflare Turnstile** (`TurnstileWidget.tsx`, `src/lib/turnstile.ts`), custom SVG `BrandLogo` / favicon (`icon.svg`), `manifest.webmanifest`, `robots.txt`, `/api/health`, and RBAC-aware `not-found.tsx` / `error.tsx`
+- [x] Add Vercel-ready build/postinstall scripts (`rm -rf .next && next build`, `prisma generate`) and hosted `/api/scrape` fallback
+- [x] Full-stack audit passed: `tsc --noEmit` (0 errors), `npm run build` (25 routes), and live Admin/Demo RBAC smoke tests on `http://127.0.0.1:3001`
 
 ## Next / Pending
-- [ ] Create real Admin user in Supabase Auth and set `ADMIN_EMAILS` in production `.env`
-- [ ] Wire live `N8N_PITCH_WEBHOOK_URL` and `N8N_BOOKING_WEBHOOK_URL` workflows
+- [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
+- [ ] Wire live `N8N_PITCH_WEBHOOK_URL` / `N8N_SCRAPE_WEBHOOK_URL` / `N8N_BOOKING_WEBHOOK_URL` and Cloudflare Turnstile keys
 - [ ] Deploy `lead-forge-web` to Cloudflare Pages / Vercel
+- [ ] Add automated unit/integration test suite (`vitest`)
