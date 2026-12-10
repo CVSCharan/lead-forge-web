@@ -23,8 +23,9 @@
 - [x] Make `src/lib/audit.ts` Vercel-ready (Supabase REST `audit_logs` + `/tmp` fallback), add `AuditLog` to `prisma/schema.prisma`, add `vercel.json`, and update `README.md` + `docs/context-retrieval.md` for Vercel split deployment
 - [x] Redesign `BrandLogo.tsx` & `icon.svg` favicon (obsidian prism + star spark) and add layout-matched `Skeleton` loaders (`src/components/ui/skeleton.tsx`, `app/loading.tsx`, `app/leads/[id]/loading.tsx`, `TeamManagement.tsx`, `AuditLogsView.tsx`)
 - [x] Upgrade Telegram alerts to HTML templates with multi-recipient support + `Send Test Alert` (`/api/alerts/test`), and build **Export Studio Modal** (`ExportDialog.tsx`, `src/lib/export.ts`) with presets, column toggles, live preview, clipboard copy, formula-injection guard, and audit logging
+- [x] Add navbar **AlertsBell** notification modal (`AlertsBell.tsx`), log Telegram alert deliveries (`alert.telegram_sent` / `alert.telegram_failed`) in `src/lib/alerts.ts`, add `Telegram Alerts Only` quick filter to `AuditLogsView.tsx`, and harden `320px+` mobile responsiveness & fluid typography (`globals.css`, `login/page.tsx`, `forgot-password/page.tsx`, `reset-password/page.tsx`)
+- [x] Deploy `lead-forge-web` to Vercel Production (`https://lead-forge.charan-cvs.dev`) with Cloudflare Turnstile, Supabase REST + Auth, and multi-recipient Telegram alerts live
 
 ## Next / Pending
-- [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
-- [ ] Wire live `N8N_PITCH_WEBHOOK_URL` / `N8N_SCRAPE_WEBHOOK_URL` / `N8N_BOOKING_WEBHOOK_URL` and Cloudflare Turnstile keys
-- [ ] Deploy `lead-forge-web` to Vercel Hobby (\$0/mo) and co-host `n8n` + `lead-forge-engine` on Oracle Always Free VM (\$0/mo) or Hetzner/Railway (~\$4–\$5/mo)
+- [ ] Host `lead-forge-engine` + `n8n` worker on an external VM/VPS and set `N8N_SCRAPE_WEBHOOK_URL` / `N8N_PITCH_WEBHOOK_URL` in Vercel env vars for cloud-triggered scraping & outreach
+- [ ] Build Python execution adapters for `Google Search (SerpApi)`, `Instagram (Apify)`, and `Google Maps` in `lead-forge-engine/run_discovery.py`

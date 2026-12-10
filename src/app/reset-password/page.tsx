@@ -62,13 +62,13 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-md space-y-6">
         <BrandLogo size="md" />
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Set New Password</CardTitle>
+            <CardTitle className="text-lg sm:text-xl">Set New Password</CardTitle>
             <CardDescription>Choose a strong password (minimum 8 characters) for your Admin account.</CardDescription>
           </CardHeader>
           <Separator />

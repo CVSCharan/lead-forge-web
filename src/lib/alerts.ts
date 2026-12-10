@@ -1,3 +1,4 @@
+import { logAuditEvent } from "@/lib/audit";
 import { loadEngineDotEnv } from "@/lib/env";
 
 export type AlertSeverity = "info" | "warn" | "error";
@@ -102,9 +103,9 @@ export async function sendTelegramAlert(
     if (chatIds.length === 0) return;
 
     const html = formatTelegramAlertHtml(opts);
-    await Promise.allSettled(
-      chatIds.map((chatId) =>
-        fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const results = await Promise.allSettled(
+      chatIds.map(async (chatId) => {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -115,9 +116,21 @@ export async function sendTelegramAlert(
           }),
           signal: AbortSignal.timeout(5000),
           cache: "no-store",
-        })
-      )
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return chatId;
+      })
     );
+
+    const delivered = results.filter((r) => r.status === "fulfilled").length;
+    await logAuditEvent({
+      event: delivered > 0 ? "alert.telegram_sent" : "alert.telegram_failed",
+      actor: "telegram",
+      severity: delivered > 0 ? (opts.severity ?? "info") : "error",
+      summary: `${opts.title} · delivered to ${delivered}/${chatIds.length} recipient(s)`,
+    });
   } catch {
     // Alerts must never break primary request flows
   }

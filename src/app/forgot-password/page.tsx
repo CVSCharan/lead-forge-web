@@ -42,13 +42,13 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-md space-y-6">
         <BrandLogo size="md" />
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Reset Admin Password</CardTitle>
+            <CardTitle className="text-lg sm:text-xl">Reset Admin Password</CardTitle>
             <CardDescription>
               Enter your registered Admin email to receive a password recovery link. Demo accounts cannot reset
               passwords.

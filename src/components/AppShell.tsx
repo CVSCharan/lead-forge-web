@@ -26,6 +26,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { AlertsBell } from "@/components/AlertsBell";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
@@ -473,6 +474,8 @@ export function AppShell({
 
           <div className="flex shrink-0 items-center gap-2">
             {headerRight}
+
+            <AlertsBell isDemo={isDemo} />
 
             <Button
               type="button"

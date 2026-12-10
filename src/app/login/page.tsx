@@ -62,9 +62,9 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 text-foreground">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <BrandLogo size="md" />
           <Badge variant="outline">
             <Lock className="size-3" />
@@ -74,7 +74,7 @@ export default function LoginPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Sign in to Lead Forge</CardTitle>
+            <CardTitle className="text-lg sm:text-xl">Sign in to Lead Forge</CardTitle>
             <CardDescription>
               Admin credentials unlock live scraping, full PII, CRM edits, and CSV/JSON exports.
             </CardDescription>
@@ -126,9 +126,14 @@ export default function LoginPage() {
 
             <Separator />
 
-            <Button type="button" variant="outline" className="w-full" onClick={() => enterRole("demo")}>
-              <Eye className="size-4 text-primary" />
-              Try Demo Account (Read-Only, PII Masked)
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-9 w-full whitespace-normal py-2 text-center"
+              onClick={() => enterRole("demo")}
+            >
+              <Eye className="size-4 shrink-0 text-primary" />
+              <span>Try Demo Account (Read-Only, PII Masked)</span>
             </Button>
 
             <Button variant="ghost" size="sm" className="w-full" onClick={() => enterRole("admin")}>

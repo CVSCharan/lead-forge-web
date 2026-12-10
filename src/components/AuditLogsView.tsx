@@ -29,6 +29,7 @@ export function AuditLogsView({ isDemo }: AuditLogsViewProps) {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState<"all" | "info" | "warn" | "error">("all");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | "alerts">("all");
 
   const loadEvents = useCallback(async () => {
     if (isDemo) return;
@@ -60,6 +61,7 @@ export function AuditLogsView({ isDemo }: AuditLogsViewProps) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
+      if (categoryFilter === "alerts" && !ev.event.startsWith("alert.")) return false;
       if (severityFilter !== "all" && ev.severity !== severityFilter) return false;
       if (!q) return true;
       return (
@@ -68,7 +70,7 @@ export function AuditLogsView({ isDemo }: AuditLogsViewProps) {
         ev.summary.toLowerCase().includes(q)
       );
     });
-  }, [events, search, severityFilter]);
+  }, [events, search, severityFilter, categoryFilter]);
 
   if (isDemo) {
     return (
@@ -107,6 +109,25 @@ export function AuditLogsView({ isDemo }: AuditLogsViewProps) {
         </CardHeader>
         <Separator />
         <CardContent className="space-y-4 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={categoryFilter === "all" ? "default" : "outline"}
+              onClick={() => setCategoryFilter("all")}
+            >
+              All Events
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={categoryFilter === "alerts" ? "default" : "outline"}
+              onClick={() => setCategoryFilter("alerts")}
+            >
+              Telegram Alerts Only
+            </Button>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="relative sm:col-span-8">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

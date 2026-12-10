@@ -128,11 +128,19 @@
 
 html {
   scroll-behavior: smooth;
+  font-size: clamp(14px, 0.2vw + 13.5px, 16px);
+  overflow-x: hidden;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
