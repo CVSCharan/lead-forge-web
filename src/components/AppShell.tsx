@@ -27,6 +27,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import type { UserRole } from "@/lib/auth";
 
 export type NavSection = "dashboard" | "scraper" | "leads" | "history" | "users" | "profile" | "settings";
@@ -65,46 +66,45 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const isDemo = role === "demo";
-  const [isDark, setIsDark] = useState(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const {
+    isDark,
+    toggleTheme,
+    sidebarCollapsed,
+    toggleSidebar,
+    scraperMenuOpen,
+    setScraperMenuOpen,
+    counts,
+    setCounts,
+  } = useWorkspace();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [scraperMenuOpen, setScraperMenuOpen] = useState(activeNav === "scraper");
 
   useEffect(() => {
     if (activeNav === "scraper") setScraperMenuOpen(true);
-  }, [activeNav]);
+  }, [activeNav, setScraperMenuOpen]);
 
   useEffect(() => {
-    const savedCollapsed = window.localStorage.getItem("lf_sidebar_collapsed");
-    if (savedCollapsed === "true") setSidebarCollapsed(true);
-
-    const savedTheme = window.localStorage.getItem("lf_theme");
-    if (savedTheme === "light") setIsDark(false);
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-    window.localStorage.setItem("lf_theme", isDark ? "dark" : "light");
-  }, [isDark]);
-
-  function toggleSidebar() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      window.localStorage.setItem("lf_sidebar_collapsed", String(next));
-      return next;
-    });
-  }
+    if (leadsCount != null || runsCount != null) {
+      setCounts({
+        leads: leadsCount ?? counts.leads,
+        runs: runsCount ?? counts.runs,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leadsCount, runsCount]);
 
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
   }
 
+  const resolvedLeadsCount = leadsCount ?? counts.leads;
+  const resolvedRunsCount = runsCount ?? counts.runs;
+
   const coreItems: NavItem[] = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "scraper", label: "Scraper", icon: SlidersHorizontal },
-    { id: "leads", label: "Leads", icon: Database, badge: leadsCount != null ? String(leadsCount) : undefined },
-    { id: "history", label: "History", icon: History, badge: runsCount != null ? String(runsCount) : undefined },
+    { id: "leads", label: "Leads", icon: Database, badge: resolvedLeadsCount != null ? String(resolvedLeadsCount) : undefined },
+    { id: "history", label: "History", icon: History, badge: resolvedRunsCount != null ? String(resolvedRunsCount) : undefined },
   ];
 
   const workspaceItems: NavItem[] = [
@@ -466,7 +466,7 @@ export function AppShell({
               variant="ghost"
               size="icon"
               className="size-8"
-              onClick={() => setIsDark(!isDark)}
+              onClick={toggleTheme}
               aria-label="Toggle Light/Dark theme"
               title={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
             >

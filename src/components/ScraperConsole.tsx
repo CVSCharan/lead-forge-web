@@ -38,6 +38,7 @@ import {
 import { AppShell, type NavSection, type ScraperSource } from "@/components/AppShell";
 import { DashboardView } from "@/components/DashboardView";
 import { TeamManagement } from "@/components/TeamManagement";
+import { useWorkspace } from "@/components/WorkspaceProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -236,9 +237,19 @@ export function ScraperConsole({
   const [runs, setRuns] = useState<ScrapeRun[]>(initialRuns);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // Standard Filters (including From -> To date range)
-  const [searchFilter, setSearchFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  // Global Workspace Filters (persisted across / <-> /leads/[id])
+  const { leadsFilters, setLeadsFilters, resetLeadsFilters } = useWorkspace();
+  const searchFilter = leadsFilters.search;
+  const statusFilter = leadsFilters.status;
+  const sortBy = leadsFilters.sortBy;
+  const page = leadsFilters.page;
+
+  const setSearchFilter = (search: string) => setLeadsFilters({ search });
+  const setStatusFilter = (status: string) => setLeadsFilters({ status });
+  const setSortBy = (sortBy: "score_desc" | "score_asc" | "subs_desc" | "newest") => setLeadsFilters({ sortBy });
+  const setPage = (next: number | ((prev: number) => number)) =>
+    setLeadsFilters({ page: typeof next === "function" ? next(leadsFilters.page) : next });
+
   const [runFilter, setRunFilter] = useState<string>("all");
   const [contactFilter, setContactFilter] = useState<string>("all");
   const [pitchFilter, setPitchFilter] = useState<string>("all");
@@ -247,8 +258,6 @@ export function ScraperConsole({
   const [maxScoreFilter, setMaxScoreFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [sortBy, setSortBy] = useState<"score_desc" | "score_asc" | "subs_desc" | "newest">("score_desc");
-  const [page, setPage] = useState(1);
   const PAGE_SIZE = 24;
 
   // Lead Details Dialog state
@@ -423,8 +432,7 @@ export function ScraperConsole({
   }
 
   function resetFilters() {
-    setSearchFilter("");
-    setStatusFilter("all");
+    resetLeadsFilters();
     setRunFilter("all");
     setContactFilter("all");
     setPitchFilter("all");
@@ -433,7 +441,6 @@ export function ScraperConsole({
     setMaxScoreFilter("");
     setDateFrom("");
     setDateTo("");
-    setPage(1);
   }
 
   const filteredLeads = useMemo(() => {
