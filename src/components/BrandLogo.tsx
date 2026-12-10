@@ -8,7 +8,7 @@ export function BrandLogo({
   iconOnly?: boolean;
 }) {
   const iconClass = size === "lg" ? "size-11" : size === "sm" ? "size-7" : "size-9";
-  const titleClass = size === "lg" ? "text-lg" : size === "sm" ? "text-sm" : "text-sm";
+  const titleClass = size === "lg" ? "text-lg" : "text-sm";
 
   return (
     <div className="flex items-center gap-2.5">
@@ -16,28 +16,38 @@ export function BrandLogo({
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 64 64"
         fill="none"
-        className={`${iconClass} shrink-0 rounded-xl shadow-sm`}
+        className={`${iconClass} shrink-0 rounded-xl shadow-md`}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="lf-logo-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#4F46E5" />
-            <stop offset="100%" stopColor="#7C3AED" />
+          <linearGradient id="lf-obsidian" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0F172A" />
+            <stop offset="100%" stopColor="#1E1B4B" />
           </linearGradient>
-          <linearGradient id="lf-logo-spark" x1="20" y1="12" x2="44" y2="50" gradientUnits="userSpaceOnUse">
+          <linearGradient id="lf-prism" x1="14" y1="16" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="55%" stopColor="#6366F1" />
+            <stop offset="100%" stopColor="#8B5CF6" />
+          </linearGradient>
+          <linearGradient id="lf-apex" x1="36" y1="10" x2="52" y2="26" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#FDE68A" />
             <stop offset="100%" stopColor="#F59E0B" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="16" fill="url(#lf-logo-bg)" />
+        <rect width="64" height="64" rx="16" fill="url(#lf-obsidian)" />
+        <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#FFFFFF" strokeOpacity="0.14" strokeWidth="1.5" />
+        {/* Forged geometric funnel / anvil prism */}
         <path
-          d="M34.5 13C34.5 13 43 20.5 43 29.5C43 35.85 38.07 41 32 41C25.93 41 21 35.85 21 29.5C21 25.2 23.15 21.3 26.2 18.8C26.2 22.1 28.4 24.2 30.8 24.2C30.8 19.6 32.6 15.6 34.5 13Z"
-          fill="url(#lf-logo-spark)"
-        />
-        <path
-          d="M18 45H46C47.1 45 48 45.9 48 47C48 48.1 47.1 49 46 49H18C16.9 49 16 48.1 16 47C16 45.9 16.9 45 18 45Z"
-          fill="#FFFFFF"
+          d="M15 20L32 14L49 20L36.5 34.5V48L27.5 52V34.5L15 20Z"
+          fill="url(#lf-prism)"
           fillOpacity="0.92"
+        />
+        {/* Crisp inner facet highlight */}
+        <path d="M32 14L49 20L36.5 34.5L32 28V14Z" fill="#FFFFFF" fillOpacity="0.18" />
+        {/* Precision spark / target star at top-right */}
+        <path
+          d="M46 11L47.8 15.2L52 17L47.8 18.8L46 23L44.2 18.8L40 17L44.2 15.2L46 11Z"
+          fill="url(#lf-apex)"
         />
       </svg>
       {!iconOnly && (

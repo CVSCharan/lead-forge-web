@@ -21,6 +21,7 @@
 - [x] Harden user & auth security (`src/lib/password.ts`, `tests/password.test.mjs`, Admin password re-verification on `/api/users`, rate limiting + password strength on `/api/auth/reset`, `TeamManagement.tsx`, `reset-password/page.tsx`)
 - [x] Rename `Previous Searches` → `History` with Run Cards + Details Modal (`HistoryView.tsx`) and add Pitch Payload Preview Modal in `LeadDetailView.tsx`
 - [x] Make `src/lib/audit.ts` Vercel-ready (Supabase REST `audit_logs` + `/tmp` fallback), add `AuditLog` to `prisma/schema.prisma`, add `vercel.json`, and update `README.md` + `docs/context-retrieval.md` for Vercel split deployment
+- [x] Redesign `BrandLogo.tsx` & `icon.svg` favicon (obsidian prism + star spark) and add layout-matched `Skeleton` loaders (`src/components/ui/skeleton.tsx`, `app/loading.tsx`, `app/leads/[id]/loading.tsx`, `TeamManagement.tsx`, `AuditLogsView.tsx`)
 
 ## Next / Pending
 - [ ] Replace `[REGION]` placeholder in `DATABASE_URL` in `.env` with real Supabase Transaction Pooler host and add `YOUTUBE_API_KEY` for hosted deployments
