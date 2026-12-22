@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   AUTH_COOKIES,
   clearAuthCookies,
-  getAdminEmails,
   isAuthorizedAdminEmail,
   isHttpsRequest,
   isJwtExpiringSoon,
@@ -39,20 +38,13 @@ function unauthorizedResponse(req: NextRequest, clear = false) {
 }
 
 export async function middleware(req: NextRequest) {
-  if (getAdminEmails().length === 0) {
-    return NextResponse.next();
-  }
-
   const { pathname } = req.nextUrl;
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.next();
   }
 
-  const isDemoSession = req.cookies.get(AUTH_COOKIES.ROLE)?.value === "demo" && process.env.DEMO_ENABLED === "true";
-  if (isDemoSession) {
-    return NextResponse.next();
-  }
-
+  // A role cookie is only a display hint, never proof of authentication.
+  // Demo access remains disabled until backed by a separately verified session.
   const accessToken = req.cookies.get(AUTH_COOKIES.ACCESS)?.value || "";
   const refreshToken = req.cookies.get(AUTH_COOKIES.REFRESH)?.value || "";
 
@@ -62,10 +54,13 @@ export async function middleware(req: NextRequest) {
       if (!isJwtExpiringSoon(verified, 60) || !refreshToken) {
         return NextResponse.next();
       }
-      // Proactively rotate token when within 60s of expiry
       const rotated = await refreshSupabaseSession(refreshToken);
       const res = NextResponse.next();
       if (rotated) {
+        const refreshed = await verifySupabaseJwt(rotated.access_token);
+        if (!refreshed || !(await isAuthorizedAdminEmail(refreshed.email))) {
+          return unauthorizedResponse(req, true);
+        }
         setAuthCookies(res, {
           accessToken: rotated.access_token,
           refreshToken: rotated.refresh_token,
