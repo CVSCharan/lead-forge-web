@@ -32,15 +32,16 @@ export function getAdminEmails(): string[] {
     .filter(Boolean);
 }
 
+/** An empty ADMIN_EMAILS list never grants access. */
 export function isAdminEmailAllowed(email: string): boolean {
   const admins = getAdminEmails();
-  if (admins.length === 0) return true;
-  return admins.includes(email.trim().toLowerCase());
+  return admins.length > 0 && admins.includes(email.trim().toLowerCase());
 }
 
 /**
  * Checks ADMIN_EMAILS first, then falls back to Supabase user_profiles (role = 'admin')
  * so staff/admins created in the Team UI can sign in without editing .env.
+ * If neither source is configured, authorization fails closed.
  */
 export async function isAuthorizedAdminEmail(email: string): Promise<boolean> {
   const normalized = email.trim().toLowerCase();
@@ -69,7 +70,7 @@ export async function isAuthorizedAdminEmail(email: string): Promise<boolean> {
 
 /**
  * Verifies a Supabase access_token JWT against SUPABASE_JWKS_URL (RS256/ES256).
- * Falls back to issuer/expiry validation if SUPABASE_JWKS_URL is omitted.
+ * Fails closed when the Supabase URL/JWKS endpoint is not configured.
  */
 export async function verifySupabaseJwt(token: string): Promise<VerifiedJwtSession | null> {
   if (!token) return null;
