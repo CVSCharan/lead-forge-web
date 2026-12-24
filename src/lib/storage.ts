@@ -65,7 +65,7 @@ export interface ScrapeRun {
   leads_found: number;
   reachable_count: number;
   quota_used: number;
-  status: "completed" | "failed";
+  status: "running" | "completed" | "failed";
   created_at: string;
 }
 
