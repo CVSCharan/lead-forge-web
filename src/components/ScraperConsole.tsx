@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   ArrowUpRight,
@@ -230,6 +230,13 @@ export function ScraperConsole({
   const [logs, setLogs] = useState("");
   const [runError, setRunError] = useState("");
   const [lastRunId, setLastRunId] = useState<string | null>(null);
+  const pollTokenRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      pollTokenRef.current += 1;
+    };
+  }, []);
 
   // Leads & History state
   const [leads, setLeads] = useState<StoredLead[]>(initialLeads);
@@ -374,15 +381,81 @@ export function ScraperConsole({
     setProfile({ ...profile, hashtags: (profile.hashtags ?? []).filter((t) => t !== tag) });
   }
 
+  async function refreshLeadsAndRuns(): Promise<ScrapeRun[] | null> {
+    const [runsRes, leadsRes] = await Promise.all([
+      fetch("/api/runs", { cache: "no-store" }),
+      fetch("/api/leads", { cache: "no-store" }),
+    ]);
+    let latestRuns: ScrapeRun[] | null = null;
+    if (runsRes.ok) {
+      const runData = (await runsRes.json()) as { ok?: boolean; runs?: ScrapeRun[] };
+      if (runData.ok && Array.isArray(runData.runs)) {
+        setRuns(runData.runs);
+        latestRuns = runData.runs;
+      }
+    }
+    if (leadsRes.ok) {
+      const leadData = (await leadsRes.json()) as { ok?: boolean; leads?: StoredLead[] };
+      if (leadData.ok && Array.isArray(leadData.leads)) {
+        setLeads(leadData.leads);
+      }
+    }
+    return latestRuns;
+  }
+
+  async function pollRunUntilFinished(runId: string, token: number, dryRun: boolean): Promise<void> {
+    const POLL_INTERVAL_MS = 3_000;
+    const POLL_TIMEOUT_MS = dryRun ? 90_000 : 5 * 60_000;
+    const startedAt = Date.now();
+
+    while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
+      if (pollTokenRef.current !== token) return;
+      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+      if (pollTokenRef.current !== token) return;
+
+      const latestRuns = await refreshLeadsAndRuns();
+      const run = latestRuns?.find((r) => r.id === runId);
+      if (!run) {
+        setLogs("Queued: waiting for the engine to claim this run...");
+        continue;
+      }
+      if (run.status === "running") {
+        setLogs("Running: discovery + enrichment in progress...");
+        continue;
+      }
+      if (run.status === "failed") {
+        setRunError("Scrape run failed in the engine. Check worker logs.");
+        setRunning(false);
+        return;
+      }
+      setLogs(
+        `Completed: ${run.leads_found} leads found, ${run.reachable_count} reachable, ${run.quota_used}u quota used.`
+      );
+      if (!dryRun) setLastRunId(runId);
+      setRunning(false);
+      return;
+    }
+
+    if (pollTokenRef.current !== token) return;
+    if (dryRun) {
+      setLogs("Dry-run finished or not persisted to run history (Supabase sync may be disabled).");
+    } else {
+      setRunError("Scrape is still running after 5 minutes. Check History or worker logs.");
+    }
+    setRunning(false);
+  }
+
   async function executeScrape(dryRun: boolean) {
     if (weightsSum !== 100) {
       setRunError(`Qualification weights must sum to 100 (currently ${weightsSum}).`);
       return;
     }
+    const token = pollTokenRef.current + 1;
+    pollTokenRef.current = token;
     setRunning(true);
     setRunError("");
     setLastRunId(null);
-    setLogs(dryRun ? "Running quota dry-run..." : "Executing multi-platform discovery engine...");
+    setLogs(dryRun ? "Queued quota dry-run..." : "Queued multi-platform discovery job...");
 
     try {
       const res = await fetch("/api/scrape", {
@@ -392,6 +465,8 @@ export function ScraperConsole({
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        accepted?: boolean;
+        run_id?: string;
         runId?: string;
         stdout?: string;
         stderr?: string;
@@ -400,22 +475,31 @@ export function ScraperConsole({
         error?: string;
       };
 
-      const combined = [data.stderr, data.stdout].filter(Boolean).join("\n").trim();
-      setLogs(combined || (data.ok ? "Completed." : ""));
-
       if (!res.ok || !data.ok) {
         setRunError(data.error || "Scrape failed.");
+        setRunning(false);
         return;
       }
+
+      const runId = data.run_id || data.runId || null;
+
+      if (res.status === 202 && runId) {
+        setLogs(data.accepted ? "Queued: waiting for the engine worker..." : "Starting...");
+        await pollRunUntilFinished(runId, token, dryRun);
+        return;
+      }
+
+      const combined = [data.stderr, data.stdout].filter(Boolean).join("\n").trim();
+      setLogs(combined || "Completed.");
 
       if (data.runs) setRuns(data.runs);
       if (!dryRun && data.leads) {
         setLeads(data.leads);
-        if (data.runId) setLastRunId(data.runId);
+        if (runId) setLastRunId(runId);
       }
+      setRunning(false);
     } catch (err) {
       setRunError(err instanceof Error ? err.message : "Network error.");
-    } finally {
       setRunning(false);
     }
   }

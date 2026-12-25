@@ -1,7 +1,7 @@
 # Progress Tracking — `lead-forge-web`
 
 **Status:** Core Platform, Executive Dashboard, Global State & Auth Live
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-24
 
 ## Completed
 - [x] Scaffold Next.js 15 App Router project (`lead-forge-web`) with Prisma v7 (`prisma/schema.prisma`, `prisma.config.ts`, `prisma/seed.mjs`) and security headers (`next.config.ts`)
@@ -28,4 +28,12 @@
 
 ## Next / Pending
 - [ ] Host `lead-forge-engine` + `n8n` worker on an external VM/VPS and set `N8N_SCRAPE_WEBHOOK_URL` / `N8N_PITCH_WEBHOOK_URL` in Vercel env vars for cloud-triggered scraping & outreach
-- [ ] Build Python execution adapters for `Google Search (SerpApi)`, `Instagram (Apify)`, and `Google Maps` in `lead-forge-engine/run_discovery.py`
+
+## Done
+- [x] Build Python execution adapters for `Google Search (SerpApi)`, `Instagram (Apify)`, and `Google Maps` in `lead-forge-engine/adapters.py`
+
+## 2026-12-24 — Async Scrape Contract + Idempotency + Merge-Gate Fixes
+- [x] `ScraperConsole.tsx` now treats `202 { run_id }` as Queued/Running and polls `/api/runs` + `/api/leads` every 3s until the run row reaches `completed`/`failed` (with a 5-minute cap and dry-run handling)
+- [x] `ScrapeRun.status` type widened to `running | completed | failed`
+- [x] Added `N8N_WEBHOOK_SECRET` to `.env.example`; updated `docs/deployment-checklist.md` with webhook/secret/workflow-import steps
+- [x] Verified on PR branch `fix/production-auth-boundary`: `npm test` (7/7), `npx tsc --noEmit` (0 errors), `npm run build` (clean)
